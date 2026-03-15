@@ -1,0 +1,1178 @@
+We assume the C++ backend has exposed the facade to QML as a singleton or context property named `ShellFacade`.
+
+### 1. `AppTheme.qml` (Global Theme Singleton)
+
+This file dynamically reacts to the backend's `themeMode` property to update the UI instantly.
+
+```qml
+pragma Singleton
+import QtQuick
+
+QtObject {
+    id: theme
+
+    // Read theme mode from the backend facade
+    readonly property bool isDark: ShellFacade.themeMode === "dark" || (ShellFacade.themeMode === "system" /* Add system check logic here if needed */)
+
+    // Window Gradients
+    readonly property color bgTop: isDark ? "#0f172a" : "#cbd5e1"
+    readonly property color bgBottom: isDark ? "#020617" : "#94a3b8"
+    
+    // Surfaces
+    readonly property color panelSurface: isDark ? Qt.rgba(30/255, 41/255, 59/255, 0.95) : Qt.rgba(203/255, 213/255, 225/255, 0.95)
+    readonly property color cardBg: isDark ? "#202B34" : "#FFFFFF"
+    readonly property color cardHoverBg: isDark ? "#26333D" : "#F5F8FC"
+    
+    // Text
+    readonly property color textPrimary: isDark ? "#f8fafc" : "#0f172a"
+    readonly property color textSecondary: isDark ? "#94a3b8" : "#475569"
+    
+    // Borders
+    readonly property color borderDefault: isDark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.15)
+    
+    // Shared Accents
+    readonly property color accentBlue: "#3b82f6"
+    readonly property color dangerFill: isDark ? Qt.rgba(239/255, 68/255, 68/255, 0.15) : Qt.rgba(220/255, 38/255, 38/255, 0.10)
+    readonly property color dangerText: isDark ? "#fca5a5" : "#b91c1c"
+}
+
+```
+
+### 2. `Main.qml` (Root Application Window)
+
+This orchestrates the 2-column layout and binds directly to the `ShellFacade` window properties.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+ApplicationWindow {
+    id: root
+    visible: true
+    width: 1360
+    height: 860
+    minimumWidth: 900
+    minimumHeight: 600
+    title: ShellFacade.windowTitle // Evaluates to "CardHQ" from backend
+
+    // Report geometry changes back to backend to persist window state
+    onWidthChanged: ShellFacade.notifyWindowGeometry(x, y, width, height, visibility === Window.Maximized)
+    onHeightChanged: ShellFacade.notifyWindowGeometry(x, y, width, height, visibility === Window.Maximized)
+
+    // Background Gradient
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: AppTheme.bgTop }
+            GradientStop { position: 1.0; color: AppTheme.bgBottom }
+        }
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // COLUMN 0: Sidebar
+        Sidebar {
+            Layout.preferredWidth: 240
+            Layout.fillHeight: true
+        }
+
+        // COLUMN 1: Main Workspace
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // Header Bar
+            HeaderBar {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 64
+            }
+
+            // Card Grid Workspace
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.margins: 24
+                clip: true
+
+                Grid {
+                    id: cardGrid
+                    width: parent.width
+                    spacing: 14
+                    // Responsive column math
+                    columns: Math.max(1, Math.floor((width + 14) / (250 + 14)))
+
+                    Repeater {
+                        model: ShellFacade.visibleItemsModel // Bind to backend items
+                        
+                        delegate: CardTile {
+                            cardId: model.id
+                            cardType: model.type
+                            aliasText: model.alias
+                            primaryTextContent: model.primaryText
+                            accentHex: model.accentColor
+                        }
+                    }
+                }
+            }
+
+            // Footer Status Count
+            Label {
+                Layout.leftMargin: 24
+                Layout.bottomMargin: 12
+                text: ShellFacade.cardCountVisible + " items | Total: " + ShellFacade.cardCountTotal
+                color: AppTheme.textSecondary
+                font.pixelSize: 12
+            }
+        }
+    }
+    
+		// Overlay Dialogs (Now Implemented)
+		AddEditCardDialog {}
+		GroupManagerDialog {}
+		SetupDialog {}
+		UndoToast {}
+}
+
+```
+
+### 3. `Sidebar.qml` (Left Navigation)
+
+This component builds the dynamic group list using `ShellFacade.groupsModel`.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Rectangle {
+    color: AppTheme.panelSurface
+    
+    Rectangle {
+        width: 1
+        height: parent.height
+        anchors.right: parent.right
+        color: AppTheme.borderDefault
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 20
+        spacing: 4
+
+        Label {
+            text: "CardHQ"
+            font.pixelSize: 18
+            font.bold: true
+            color: AppTheme.textPrimary
+            Layout.bottomMargin: 24
+        }
+
+        // --- Views Menu ---
+        Repeater {
+            model: ["all", "snippet", "path"]
+            delegate: Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                radius: 6
+                color: ShellFacade.activeView === modelData ? Qt.rgba(59/255, 130/255, 246/255, 0.15) : "transparent"
+                
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    text: modelData.charAt(0).toUpperCase() + modelData.slice(1) + (modelData === "all" ? " Items" : " Cards")
+                    color: ShellFacade.activeView === modelData ? AppTheme.accentBlue : AppTheme.textPrimary
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: ShellFacade.setActiveView(modelData) // Trigger backend view filter
+                }
+            }
+        }
+
+        // --- Groups Menu ---
+        Label {
+            text: "GROUPS"
+            font.pixelSize: 11
+            color: AppTheme.textSecondary
+            Layout.topMargin: 24
+            Layout.bottomMargin: 8
+        }
+
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+
+            ColumnLayout {
+                width: parent.width
+                spacing: 4
+
+                Repeater {
+                    model: ShellFacade.groupsModel // Bind to backend groups
+                    delegate: Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 32
+                        radius: 6
+                        color: ShellFacade.selectedGroupId === model.id ? Qt.rgba(59/255, 130/255, 246/255, 0.15) : "transparent"
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            text: model.name
+                            color: ShellFacade.selectedGroupId === model.id ? AppTheme.accentBlue : AppTheme.textPrimary
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: ShellFacade.setSelectedGroupId(model.id) // Filter by group
+                        }
+                    }
+                }
+            }
+        }
+
+        Button {
+            Layout.fillWidth: true
+            text: "+ New Group"
+            onClicked: ShellFacade.openGroupManagerDialog() // Invoke Dialog Command
+        }
+    }
+}
+
+```
+
+### 4. `CardTile.qml` (Main Content Grid Item)
+
+This acts as the primary interaction surface, utilizing the commands exposed by the facade.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Rectangle {
+    id: cardRoot
+    width: 250
+    height: 146
+    radius: 10
+    color: mouseArea.containsMouse ? AppTheme.cardHoverBg : AppTheme.cardBg
+    border.color: AppTheme.borderDefault
+    border.width: 1
+
+    property string cardId: ""
+    property string cardType: ""
+    property string aliasText: ""
+    property string primaryTextContent: ""
+    property color accentHex: "#64748b"
+
+    // Animation for hover scale
+    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+    scale: mouseArea.pressed ? 0.985 : (mouseArea.containsMouse ? 1.015 : 1.0)
+
+    // Top Accent Bar
+    Rectangle {
+        width: parent.width
+        height: 5
+        color: cardRoot.accentHex
+        anchors.top: parent.top
+        radius: 10
+        
+        Rectangle {
+            width: parent.width
+            height: 5
+            color: cardRoot.accentHex
+            anchors.bottom: parent.bottom
+        }
+    }
+
+    // Main Card Interactions
+    MouseArea {
+        id: mouseArea
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: cardRoot.cardType === "path" ? Qt.PointingHandCursor : Qt.ArrowCursor
+        
+        onClicked: {
+            // Trigger core copy or open command
+            ShellFacade.activateCard(cardRoot.cardId, cardRoot.cardType);
+        }
+    }
+
+    // Content Layout
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: 12
+        anchors.bottomMargin: 12
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
+        spacing: 0
+
+        // Top Row: Alias & Move
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                Layout.fillWidth: true
+                text: cardRoot.aliasText
+                font.pixelSize: 15
+                font.bold: true
+                color: AppTheme.textPrimary
+                elide: Text.ElideRight
+            }
+            // Move Handle (Stubbed for drag logic)
+            Rectangle {
+                width: 44; height: 24
+                radius: 6
+                color: "transparent"
+                border.color: AppTheme.borderDefault
+                Label { anchors.centerIn: parent; text: "Move"; font.pixelSize: 11; color: AppTheme.textSecondary }
+            }
+        }
+
+        // Body: Primary Text (Snippet or Path)
+        Label {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            Layout.topMargin: 6
+            text: cardRoot.primaryTextContent
+            font.pixelSize: 12
+            color: AppTheme.textSecondary
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+
+        Item { Layout.fillHeight: true } // Spacer
+
+        // Footer: Actions
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 28
+            
+            // Primary Action Button
+            Button {
+                text: cardRoot.cardType === "snippet" ? "Copy" : "Open"
+                implicitWidth: 54
+                implicitHeight: 26
+                onClicked: ShellFacade.activateCard(cardRoot.cardId, cardRoot.cardType)
+            }
+
+            Item { Layout.fillWidth: true } // Center spacer
+
+            // Secondary Actions
+            Button {
+                text: "Edit"
+                implicitWidth: 46; implicitHeight: 26
+                onClicked: ShellFacade.openEditCardDialog(cardRoot.cardId, cardRoot.cardType)
+            }
+            Button {
+                text: "Delete"
+                implicitWidth: 46; implicitHeight: 26
+                // Call backend delete and trigger toast payload
+                onClicked: ShellFacade.deleteCard(cardRoot.cardId, cardRoot.cardType)
+            }
+        }
+    }
+}
+
+```
+
+
+### 1. `ShellFacade.h` (C++ Backend Contract)
+
+This header defines the exact `Q_PROPERTY` and `Q_INVOKABLE` surface required by the QML components to observe state and trigger mutations without touching the domain directly.
+
+```cpp
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+#include <QStringList>
+#include <QAbstractListModel>
+
+class ShellFacade : public QObject {
+    Q_OBJECT
+
+    // 2.1 Scalar Properties
+    Q_PROPERTY(bool appReady READ appReady NOTIFY appReadyChanged)
+    Q_PROPERTY(QString activeView READ activeView NOTIFY activeViewChanged)
+    Q_PROPERTY(QString selectedGroupId READ selectedGroupId NOTIFY selectedGroupIdChanged)
+    Q_PROPERTY(QString searchQuery READ searchQuery NOTIFY searchQueryChanged)
+    Q_PROPERTY(bool alwaysOnTop READ alwaysOnTop NOTIFY alwaysOnTopChanged)
+    Q_PROPERTY(QString themeMode READ themeMode NOTIFY themeModeChanged)
+    Q_PROPERTY(bool closeToTray READ closeToTray NOTIFY closeToTrayChanged)
+    Q_PROPERTY(bool minimizeToTray READ minimizeToTray NOTIFY minimizeToTrayChanged)
+    Q_PROPERTY(bool snippetPasteMode READ snippetPasteMode NOTIFY snippetPasteModeChanged)
+    Q_PROPERTY(bool restoreClipboard READ restoreClipboard NOTIFY restoreClipboardChanged)
+    Q_PROPERTY(bool settingsDialogOpen READ settingsDialogOpen NOTIFY settingsDialogOpenChanged)
+    Q_PROPERTY(bool editorDialogOpen READ editorDialogOpen NOTIFY editorDialogOpenChanged)
+    Q_PROPERTY(bool groupManagerDialogOpen READ groupManagerDialogOpen NOTIFY groupManagerDialogOpenChanged)
+    Q_PROPERTY(bool isBusy READ isBusy NOTIFY busyStateChanged)
+    Q_PROPERTY(QString busyReason READ busyReason NOTIFY busyStateChanged)
+    Q_PROPERTY(QString lastErrorCode READ lastErrorCode NOTIFY errorOccurred)
+    Q_PROPERTY(QString lastErrorMessage READ lastErrorMessage NOTIFY errorOccurred)
+    Q_PROPERTY(QString windowTitle READ windowTitle CONSTANT)
+    Q_PROPERTY(int cardCountVisible READ cardCountVisible NOTIFY visibleItemsChanged)
+    Q_PROPERTY(int cardCountTotal READ cardCountTotal NOTIFY visibleItemsChanged)
+    Q_PROPERTY(bool hasUndoAction READ hasUndoAction NOTIFY undoAvailabilityChanged)
+    Q_PROPERTY(bool toastVisible READ toastVisible NOTIFY toastChanged)
+    Q_PROPERTY(QString toastKind READ toastKind NOTIFY toastChanged)
+    Q_PROPERTY(QString toastTitle READ toastTitle NOTIFY toastChanged)
+    Q_PROPERTY(QString toastSubtitle READ toastSubtitle NOTIFY toastChanged)
+    Q_PROPERTY(QString toastUndoLabel READ toastUndoLabel NOTIFY toastChanged)
+
+    // 2.2 Collection / Model Properties
+    Q_PROPERTY(QAbstractListModel* groupsModel READ groupsModel NOTIFY groupsModelChanged)
+    Q_PROPERTY(QAbstractListModel* visibleItemsModel READ visibleItemsModel NOTIFY visibleItemsChanged)
+
+    // 2.3 Draft / Dialog State Properties
+    Q_PROPERTY(QVariantMap editorDraft READ editorDraft NOTIFY editorDraftChanged)
+    Q_PROPERTY(QVariantMap settingsDraft READ settingsDraft NOTIFY settingsDraftChanged)
+    Q_PROPERTY(QVariantMap groupManagerState READ groupManagerState NOTIFY groupManagerStateChanged)
+
+public:
+    explicit ShellFacade(QObject *parent = nullptr);
+
+    // Getters
+    virtual bool appReady() const = 0;
+    virtual QString activeView() const = 0;
+    virtual QString selectedGroupId() const = 0;
+    virtual QString searchQuery() const = 0;
+    virtual bool alwaysOnTop() const = 0;
+    virtual QString themeMode() const = 0;
+    virtual bool closeToTray() const = 0;
+    virtual bool minimizeToTray() const = 0;
+    virtual bool snippetPasteMode() const = 0;
+    virtual bool restoreClipboard() const = 0;
+    virtual bool settingsDialogOpen() const = 0;
+    virtual bool editorDialogOpen() const = 0;
+    virtual bool groupManagerDialogOpen() const = 0;
+    virtual bool isBusy() const = 0;
+    virtual QString busyReason() const = 0;
+    virtual QString lastErrorCode() const = 0;
+    virtual QString lastErrorMessage() const = 0;
+    virtual QString windowTitle() const = 0;
+    virtual int cardCountVisible() const = 0;
+    virtual int cardCountTotal() const = 0;
+    virtual bool hasUndoAction() const = 0;
+    virtual bool toastVisible() const = 0;
+    virtual QString toastKind() const = 0;
+    virtual QString toastTitle() const = 0;
+    virtual QString toastSubtitle() const = 0;
+    virtual QString toastUndoLabel() const = 0;
+
+    virtual QAbstractListModel* groupsModel() const = 0;
+    virtual QAbstractListModel* visibleItemsModel() const = 0;
+
+    virtual QVariantMap editorDraft() const = 0;
+    virtual QVariantMap settingsDraft() const = 0;
+    virtual QVariantMap groupManagerState() const = 0;
+
+    // 12. Recommended Method Signatures for QML/C++ Bridge
+    Q_INVOKABLE virtual void setActiveView(const QString& view) = 0;
+    Q_INVOKABLE virtual void setSelectedGroupId(const QString& groupId) = 0;
+    Q_INVOKABLE virtual void setSearchQuery(const QString& query) = 0;
+    
+    Q_INVOKABLE virtual void openCreateCardDialog(const QString& cardType = "snippet") = 0;
+    Q_INVOKABLE virtual void openEditCardDialog(const QString& cardId, const QString& cardType) = 0;
+    Q_INVOKABLE virtual void closeEditorDialog() = 0;
+    Q_INVOKABLE virtual void setEditorDraftField(const QString& field, const QVariant& value) = 0;
+    Q_INVOKABLE virtual QVariantMap saveCard() = 0;
+    Q_INVOKABLE virtual void browseForFolder() = 0;
+    
+    Q_INVOKABLE virtual QVariantMap activateCard(const QString& cardId, const QString& cardType) = 0;
+    Q_INVOKABLE virtual QVariantMap pasteIntoPathCard(const QString& cardId) = 0;
+    Q_INVOKABLE virtual QVariantMap handleExternalDrop(const QString& cardId, const QStringList& droppedPaths) = 0;
+    Q_INVOKABLE virtual QVariantMap deleteCard(const QString& cardId, const QString& cardType) = 0;
+    Q_INVOKABLE virtual QVariantMap reorderCard(const QVariantMap& reorderInput) = 0;
+    
+    Q_INVOKABLE virtual void openGroupManagerDialog() = 0;
+    Q_INVOKABLE virtual void closeGroupManagerDialog() = 0;
+    Q_INVOKABLE virtual void setGroupManagerCreateName(const QString& value) = 0;
+    Q_INVOKABLE virtual void setGroupManagerEditing(const QString& groupId) = 0;
+    Q_INVOKABLE virtual void setGroupManagerEditingName(const QString& value) = 0;
+    Q_INVOKABLE virtual void cancelGroupRename() = 0;
+    Q_INVOKABLE virtual QVariantMap createGroup(const QString& name) = 0;
+    Q_INVOKABLE virtual QVariantMap renameGroup(const QString& groupId, const QString& newName) = 0;
+    Q_INVOKABLE virtual QVariantMap deleteGroup(const QString& groupId) = 0;
+    
+    Q_INVOKABLE virtual void openSetupDialog() = 0;
+    Q_INVOKABLE virtual void closeSetupDialog() = 0;
+    Q_INVOKABLE virtual void setSettingsDraftField(const QString& field, const QVariant& value) = 0;
+    Q_INVOKABLE virtual QVariantMap saveSettings() = 0;
+    Q_INVOKABLE virtual QVariantMap exportData() = 0;
+    Q_INVOKABLE virtual QVariantMap importData() = 0;
+    
+    Q_INVOKABLE virtual QVariantMap undoLastAction() = 0;
+    Q_INVOKABLE virtual void dismissToast() = 0;
+    
+    Q_INVOKABLE virtual QVariantMap requestClose() = 0;
+    Q_INVOKABLE virtual QVariantMap requestMinimize() = 0;
+    Q_INVOKABLE virtual void notifyWindowGeometry(int x, int y, int width, int height, bool maximized) = 0;
+
+signals:
+    // 5. Signals / Events
+    void appReadyChanged();
+    void activeViewChanged();
+    void selectedGroupIdChanged();
+    void searchQueryChanged();
+    void alwaysOnTopChanged();
+    void themeModeChanged();
+    void closeToTrayChanged();
+    void minimizeToTrayChanged();
+    void snippetPasteModeChanged();
+    void restoreClipboardChanged();
+    void visibleItemsChanged();
+    void groupsModelChanged();
+    void editorDialogOpenChanged();
+    void editorDraftChanged();
+    void settingsDialogOpenChanged();
+    void settingsDraftChanged();
+    void groupManagerDialogOpenChanged();
+    void groupManagerStateChanged();
+    void toastChanged();
+    void busyStateChanged();
+    void undoAvailabilityChanged();
+
+    void errorOccurred(const QString& code, const QString& message);
+    void cardSaved(const QString& cardId, const QString& cardType);
+    void cardDeleted(const QString& cardId, const QString& cardType);
+    void cardActivated(const QString& cardId, const QString& cardType, const QString& action);
+    void groupCreated(const QString& groupId);
+    void groupRenamed(const QString& groupId);
+    void groupDeleted(const QString& groupId);
+    void dataImported();
+    void dataExported(const QString& filePath);
+};
+
+```
+
+### 2. `HeaderBar.qml`
+
+This component implements the top bar containing the search field and quick actions, binding directly to `searchQuery`.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Rectangle {
+    color: AppTheme.panelSurface
+    
+    Rectangle {
+        width: parent.width
+        height: 1
+        anchors.bottom: parent.bottom
+        color: AppTheme.borderDefault
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        spacing: 12
+
+        // Search Field
+        TextField {
+            Layout.preferredWidth: 320
+            Layout.preferredHeight: 36
+            Layout.fillWidth: true
+            placeholderText: "Search snippets & paths..."
+            text: ShellFacade.searchQuery
+            
+            // Updates immediately, no debounce per spec
+            onTextEdited: ShellFacade.setSearchQuery(text) 
+            
+            background: Rectangle {
+                radius: 6
+                color: AppTheme.cardBg
+                border.color: AppTheme.borderDefault
+            }
+            color: AppTheme.textPrimary
+        }
+
+        Item { Layout.fillWidth: true } // Flexible spacer
+
+        // Pin Toggle
+        Button {
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
+            text: "馃搶"
+            checkable: true
+            checked: ShellFacade.alwaysOnTop
+            onClicked: ShellFacade.setSettingsDraftField("alwaysOnTop", !ShellFacade.alwaysOnTop) // Needs actual save logic depending on implementation
+        }
+
+        // Add Card Button
+        Button {
+            Layout.preferredHeight: 36
+            text: "+ Add Card"
+            onClicked: ShellFacade.openCreateCardDialog("snippet") // Defaults to snippet
+        }
+
+        // Setup (Gear) Button
+        Button {
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
+            text: "鈿?
+            onClicked: ShellFacade.openSetupDialog()
+        }
+    }
+}
+
+```
+
+### 3. `AddEditCardDialog.qml`
+
+This unified dialog handles both snippet text and path directories based on the `editorDraft.cardType` state.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Dialog {
+    id: editorDialog
+    width: 600
+    height: 560
+    modal: true
+    anchors.centerIn: parent
+    visible: ShellFacade.editorDialogOpen
+    
+    onClosed: ShellFacade.closeEditorDialog()
+
+    background: Rectangle {
+        radius: 16
+        color: AppTheme.panelSurface
+        border.color: AppTheme.borderDefault
+        
+        // Full surface dragging
+        DragHandler { target: editorDialog } 
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 24
+        spacing: 20
+
+        Label {
+            text: ShellFacade.editorDraft.mode === "create" ? "Add Card" : "Edit Card"
+            font.pixelSize: 18
+            font.bold: true
+            color: AppTheme.textPrimary
+        }
+
+        // Type Segment (Repurposed ModeSegment)
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 2
+            
+            Button {
+                text: "Snippet Card"
+                checked: ShellFacade.editorDraft.cardType === "snippet"
+                onClicked: ShellFacade.setEditorDraftField("cardType", "snippet")
+            }
+            Button {
+                text: "Path Card"
+                checked: ShellFacade.editorDraft.cardType === "path"
+                onClicked: ShellFacade.setEditorDraftField("cardType", "path")
+            }
+        }
+
+        // Alias Field
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            Label { text: "Alias / Name"; color: AppTheme.textPrimary }
+            TextField {
+                Layout.fillWidth: true
+                text: ShellFacade.editorDraft.alias !== undefined ? ShellFacade.editorDraft.alias : ""
+                onTextEdited: ShellFacade.setEditorDraftField("alias", text)
+            }
+        }
+
+        // Dynamic Content Block
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 6
+            
+            Label { 
+                text: ShellFacade.editorDraft.cardType === "snippet" ? "Snippet Content" : "Directory Path"
+                color: AppTheme.textPrimary 
+            }
+            
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                sourceComponent: ShellFacade.editorDraft.cardType === "snippet" ? snippetInput : pathInput
+            }
+        }
+
+        // Footer Row
+        RowLayout {
+            Layout.fillWidth: true
+            
+            // Color Swatches (Simplified)
+            RowLayout {
+                spacing: 12
+                Repeater {
+                    model: ["#64748b", "#3b82f6", "#10b981", "#f59e0b", "#f43f5e", "#8b5cf6"]
+                    delegate: Rectangle {
+                        width: 32; height: 32; radius: 16
+                        color: modelData
+                        border.width: ShellFacade.editorDraft.accentColor === modelData ? 2 : 1
+                        border.color: ShellFacade.editorDraft.accentColor === modelData ? AppTheme.textPrimary : "transparent"
+                        
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: ShellFacade.setEditorDraftField("accentColor", modelData)
+                        }
+                    }
+                }
+            }
+            
+            Item { Layout.fillWidth: true }
+            
+            Button { text: "Cancel"; onClicked: ShellFacade.closeEditorDialog() }
+            Button { text: "Save Card"; onClicked: ShellFacade.saveCard() }
+        }
+    }
+
+    Component {
+        id: snippetInput
+        TextArea {
+            text: ShellFacade.editorDraft.snippetContent !== undefined ? ShellFacade.editorDraft.snippetContent : ""
+            wrapMode: Text.Wrap
+            onTextEdited: ShellFacade.setEditorDraftField("snippetContent", text)
+        }
+    }
+
+    Component {
+        id: pathInput
+        RowLayout {
+            TextField {
+                Layout.fillWidth: true
+                text: ShellFacade.editorDraft.pathValue !== undefined ? ShellFacade.editorDraft.pathValue : ""
+                onTextEdited: ShellFacade.setEditorDraftField("pathValue", text)
+            }
+            Button {
+                text: "Browse..."
+                onClicked: ShellFacade.browseForFolder() // Opens native OS directory picker
+            }
+        }
+    }
+}
+
+```
+
+
+### `GroupManagerDialog.qml`
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Dialog {
+    id: groupManagerDialog
+    width: 520
+    height: 560
+    modal: true
+    anchors.centerIn: parent
+    visible: ShellFacade.groupManagerDialogOpen // Bound to backend state
+    
+    onClosed: ShellFacade.closeGroupManagerDialog() //
+
+    background: Rectangle {
+        radius: 16
+        color: AppTheme.panelSurface
+        border.color: AppTheme.borderDefault
+        border.width: 1
+        
+        // Full surface dragging
+        DragHandler { target: groupManagerDialog } 
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 24
+        spacing: 20
+
+        // 1. Header Row
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                text: "Manage Groups"
+                font.pixelSize: 18
+                font.bold: true
+                color: AppTheme.textPrimary
+            }
+            Item { Layout.fillWidth: true } // Spacer
+            Button {
+                text: "鉁?
+                implicitWidth: 32; implicitHeight: 32
+                onClicked: ShellFacade.closeGroupManagerDialog()
+                // Assumes a 'ghost' style is applied via AppTheme/Controls
+            }
+        }
+
+        // 2. Add-Group Block
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            
+            TextField {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                placeholderText: "Group name..."
+                // Bind to draft state
+                text: ShellFacade.groupManagerState.createName !== undefined ? ShellFacade.groupManagerState.createName : ""
+                onTextEdited: ShellFacade.setGroupManagerCreateName(text)
+                onAccepted: ShellFacade.createGroup(text) // Enter key support
+            }
+            
+            Button {
+                text: "Add"
+                implicitWidth: 80; implicitHeight: 36
+                onClicked: ShellFacade.createGroup(ShellFacade.groupManagerState.createName) //
+            }
+        }
+
+        // 3. Divider Line
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: AppTheme.borderDefault
+        }
+
+        // 4. Scrollable Group List
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+
+            ListView {
+                width: parent.width
+                spacing: 12
+                model: ShellFacade.groupsModel // Bind to backend groups model
+                
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 52
+                    radius: 10
+                    color: AppTheme.cardHoverBg // Standard raised surface fill
+                    border.color: isEditing ? AppTheme.accentBlue : AppTheme.borderDefault
+                    border.width: 1
+
+                    // Check if this specific row is the one currently being edited
+                    property bool isEditing: ShellFacade.groupManagerState.editingGroupId === model.id
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 12
+
+                        // --- NORMAL STATE ---
+                        Label {
+                            visible: !isEditing
+                            Layout.fillWidth: true
+                            text: model.name
+                            font.pixelSize: 14
+                            color: AppTheme.textPrimary
+                        }
+                        
+                        Button {
+                            visible: !isEditing && !model.isDefault // Cannot edit 'General'
+                            text: "Rename"
+                            implicitHeight: 28
+                            onClicked: ShellFacade.setGroupManagerEditing(model.id)
+                        }
+                        
+                        Button {
+                            visible: !isEditing && !model.isDefault // Cannot delete 'General'
+                            text: "Delete"
+                            implicitHeight: 28
+                            onClicked: ShellFacade.deleteGroup(model.id) // Will trigger Undo Toast
+                        }
+
+                        // --- INLINE EDIT STATE ---
+                        TextField {
+                            visible: isEditing
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            text: isEditing ? ShellFacade.groupManagerState.editingName : ""
+                            onTextEdited: ShellFacade.setGroupManagerEditingName(text)
+                            onAccepted: ShellFacade.renameGroup(model.id, text)
+                        }
+                        
+                        Button {
+                            visible: isEditing
+                            text: "Save"
+                            implicitHeight: 28
+                            onClicked: ShellFacade.renameGroup(model.id, ShellFacade.groupManagerState.editingName) //
+                        }
+                        
+                        Button {
+                            visible: isEditing
+                            text: "Cancel"
+                            implicitHeight: 28
+                            onClicked: ShellFacade.cancelGroupRename() //
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+```
+
+
+### 1. `SetupDialog.qml`
+
+This dialog manages application behavior, theming, and data backups, binding directly to the `settingsDraft` properties exposed by the backend.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Dialog {
+    id: setupDialog
+    width: 480
+    height: 400
+    modal: true
+    anchors.centerIn: parent
+    visible: ShellFacade.settingsDialogOpen // Bound to backend
+    
+    onClosed: ShellFacade.closeSetupDialog() //
+
+    background: Rectangle {
+        radius: 16
+        color: AppTheme.panelSurface
+        border.color: AppTheme.borderDefault
+        border.width: 1
+        DragHandler { target: setupDialog } // Draggable surface
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 24
+        spacing: 20
+
+        // Header
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                text: "Settings"
+                font.pixelSize: 18
+                font.bold: true
+                color: AppTheme.textPrimary
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+                text: "鉁?
+                implicitWidth: 32; implicitHeight: 32
+                onClicked: ShellFacade.closeSetupDialog()
+            }
+        }
+
+        // Section 1: Data Management
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Label {
+                text: "DATA MANAGEMENT"
+                font.pixelSize: 11
+                color: AppTheme.textSecondary
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Button {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    text: "鈳?Export Data"
+                    onClicked: ShellFacade.exportData() // Triggers OS save dialog
+                }
+                Button {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    text: "猡?Import Data"
+                    onClicked: ShellFacade.importData() // Triggers OS open dialog
+                }
+            }
+        }
+
+        // Section 2: Window Behavior
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Label {
+                text: "WINDOW BEHAVIOR"
+                font.pixelSize: 11
+                color: AppTheme.textSecondary
+            }
+            CheckBox {
+                text: "Close to system tray"
+                checked: ShellFacade.settingsDraft.closeToTray !== undefined ? ShellFacade.settingsDraft.closeToTray : true
+                onToggled: ShellFacade.setSettingsDraftField("closeToTray", checked)
+                contentItem: Label { text: parent.text; color: AppTheme.textPrimary; leftPadding: parent.indicator.width + parent.spacing }
+            }
+            CheckBox {
+                text: "Minimize to system tray"
+                checked: ShellFacade.settingsDraft.minimizeToTray !== undefined ? ShellFacade.settingsDraft.minimizeToTray : false
+                onToggled: ShellFacade.setSettingsDraftField("minimizeToTray", checked)
+                contentItem: Label { text: parent.text; color: AppTheme.textPrimary; leftPadding: parent.indicator.width + parent.spacing }
+            }
+        }
+
+        // Section 3: Appearance
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Label {
+                text: "APPEARANCE"
+                font.pixelSize: 11
+                color: AppTheme.textSecondary
+            }
+            ComboBox {
+                Layout.preferredWidth: 180
+                Layout.preferredHeight: 32
+                model: ["system", "dark", "light"] //
+                currentIndex: model.indexOf(ShellFacade.settingsDraft.themeMode !== undefined ? ShellFacade.settingsDraft.themeMode : "system")
+                onActivated: (index) => ShellFacade.setSettingsDraftField("themeMode", model[index])
+            }
+        }
+
+        Item { Layout.fillHeight: true } // Pushes footer to bottom
+
+        // Footer Actions
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignRight
+            Button { 
+                text: "Cancel"
+                implicitWidth: 84; implicitHeight: 32 
+                onClicked: ShellFacade.closeSetupDialog() 
+            }
+            Button { 
+                text: "Save"
+                implicitWidth: 84; implicitHeight: 32 
+                onClicked: ShellFacade.saveSettings() //
+            }
+        }
+    }
+}
+
+```
+
+### 2. `UndoToast.qml`
+
+This provides non-blocking, transient feedback for user actions (like copying or deleting) and dynamically offers an Undo button for destructive actions. It is anchored to the bottom-right corner of the `Main.qml` root window.
+
+```qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CardHQ
+
+Rectangle {
+    id: toastRoot
+    
+    // Position anchored to bottom right with 24px offset
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    anchors.margins: 24
+    
+    // Sizing driven by content
+    width: toastLayout.implicitWidth + 24
+    height: toastLayout.implicitHeight + 24
+    radius: 10
+    
+    color: AppTheme.panelSurface
+    border.color: AppTheme.borderDefault
+    border.width: 1
+    
+    // Bind visibility strictly to backend facade
+    visible: ShellFacade.toastVisible 
+
+    RowLayout {
+        id: toastLayout
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 16
+
+        // Success/Info Icon Box
+        Rectangle {
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            radius: 6
+            color: ShellFacade.toastKind === "error" ? AppTheme.dangerFill : Qt.rgba(16/255, 185/255, 129/255, 0.20)
+            border.color: ShellFacade.toastKind === "error" ? AppTheme.dangerText : Qt.rgba(16/255, 185/255, 129/255, 0.50)
+            border.width: 1
+            
+            Label {
+                anchors.centerIn: parent
+                // Checkmark for success/undoable, '!' for error
+                text: ShellFacade.toastKind === "error" ? "!" : "鉁?
+                font.pixelSize: 16
+                font.bold: true
+                color: ShellFacade.toastKind === "error" ? AppTheme.dangerText : "#34d399"
+            }
+        }
+
+        // Text Content
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            
+            Label {
+                text: ShellFacade.toastTitle //
+                font.pixelSize: 14
+                font.bold: true
+                color: AppTheme.textPrimary
+            }
+            Label {
+                text: ShellFacade.toastSubtitle //
+                font.pixelSize: 12
+                color: AppTheme.textSecondary
+                visible: text.length > 0 // Hidden if empty
+            }
+        }
+
+        Item { Layout.preferredWidth: 8 } // Fixed spacer
+
+        // Undo Button (Conditional)
+        Button {
+            visible: ShellFacade.hasUndoAction // True when a card/group is deleted
+            text: ShellFacade.toastUndoLabel !== "" ? ShellFacade.toastUndoLabel : "Undo"
+            implicitHeight: 28
+            onClicked: ShellFacade.undoLastAction() // Triggers backend undo payload
+        }
+
+        // Close Button
+        Button {
+            text: "鉁?
+            implicitWidth: 32; implicitHeight: 28
+            onClicked: ShellFacade.dismissToast() // Dismisses toast visually, forfeits undo
+        }
+    }
+}
+
+```
