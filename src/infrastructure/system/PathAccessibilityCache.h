@@ -1,48 +1,62 @@
 #pragma once
 
+#include "domain/paths/PathTargetTypes.h"
+
 #include <QDateTime>
 #include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QString>
 #include <QThread>
+#include <optional>
 
 namespace cardhq {
+
+class PathValidatorService;
+class ShellIconService;
 
 class PathProbeWorker : public QObject
 {
     Q_OBJECT
 public:
-    explicit PathProbeWorker(QObject *parent = nullptr);
+    explicit PathProbeWorker(PathValidatorService *validator,
+                             ShellIconService *shellIconService,
+                             QObject *parent = nullptr);
 
 public slots:
     void probePath(const QString &path);
 
 signals:
-    void probeFinished(const QString &path, bool isAccessible);
+    void probeFinished(const QString &path, const PathProbeResult &result);
+
+private:
+    PathValidatorService *m_validator = nullptr;
+    ShellIconService *m_shellIconService = nullptr;
 };
 
 class PathAccessibilityCache : public QObject
 {
     Q_OBJECT
 public:
-    explicit PathAccessibilityCache(QObject *parent = nullptr);
+    explicit PathAccessibilityCache(PathValidatorService *validator,
+                                    ShellIconService *shellIconService,
+                                    QObject *parent = nullptr);
     ~PathAccessibilityCache() override;
 
-    bool lookupOrQueue(const QString &path);
-    bool lastKnownAccessible(const QString &path, bool *known = nullptr) const;
+    std::optional<PathProbeResult> lookupOrQueue(const QString &path);
+    std::optional<PathProbeResult> lastKnownResult(const QString &path) const;
     void invalidate(const QString &path);
     void clear();
 
 signals:
-    void accessibilityResolved(const QString &path, bool isAccessible);
+    void probeResolved(const QString &path, const PathProbeResult &result);
 
 private slots:
-    void handleProbeFinished(const QString &path, bool isAccessible);
+    void handleProbeFinished(const QString &path, const PathProbeResult &result);
 
 private:
     struct Entry {
-        bool isAccessible = false;
+        PathProbeResult probe;
         QDateTime checkedAt;
     };
 

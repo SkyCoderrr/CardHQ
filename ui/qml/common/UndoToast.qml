@@ -52,7 +52,7 @@ Rectangle {
 
     StyledButton {
         id: undoBtn
-        visible: ShellFacade.hasUndoAction
+        visible: ShellFacade.toastUndoAvailable
         anchors.right: closeBtn.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter

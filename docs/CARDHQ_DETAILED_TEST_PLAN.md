@@ -195,7 +195,10 @@ Test cases:
 - empty alias validation
 - empty snippet validation
 - invalid path validation
+- browse file populate flow
 - browse folder populate flow
+- edit path and convert to snippet
+- edit snippet and convert to path
 - save closes dialog only on success
 
 ### `ui/qml/groups/GroupManagerDialog.qml`
@@ -330,6 +333,7 @@ Test objectives:
 - visible card list filtering by view, group, and search query
 - group counts are correct
 - path accessibility flags and warning codes are correct
+- file-target icon metadata is correct
 - ordering is preserved from ordering controller input
 
 ### `src/presentation/VisibleItemsModel.*`
@@ -360,8 +364,9 @@ Test objectives:
 Test objectives:
 
 - create/edit/delete/restore/reorder for snippet and path cards
+- type conversion during edit preserves card identity and ordering
 - draft validation and save-state gating
-- browse-for-folder integration into draft
+- browse-for-file/folder integration into draft
 - activation feedback and toast content
 - imported replacement state handling
 
@@ -426,13 +431,15 @@ Test objectives:
 
 - path CRUD and validation
 - normalize and store valid paths
+- accept existing file targets as well as directories
 - restore from undo payload
 
 ### `src/application/paths/PathActivationService.*`
 
 Test objectives:
 
-- open path in Explorer
+- open directory targets in Explorer
+- shell-open file targets
 - copy file/path payloads when required
 - handle invalid or inaccessible paths cleanly
 
@@ -537,7 +544,7 @@ Test objectives:
 - native file/folder dialogs return expected values
 - path normalization and accessibility status
 - topmost toggle on real window handle
-- tray availability, hide, restore, and quit flows
+- tray availability, hide, restore, right-click menu, and quit flows
 
 Automation split:
 
@@ -551,7 +558,8 @@ Automation split:
 - app launches
 - core models load
 - one snippet can be created, activated, deleted, and undone
-- one path card can be created and opened
+- one folder-target path card can be created and opened
+- one file-target path card can be created and opened
 - settings save and reload
 
 ### Full Functional
@@ -562,6 +570,7 @@ Automation split:
 - export, wipe state, import, and verify fidelity
 - tray and topmost behavior
 - invalid path warnings and recovery
+- type conversion edit flow
 
 ### Regression Focus
 

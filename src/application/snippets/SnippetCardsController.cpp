@@ -32,7 +32,7 @@ ValidationResult SnippetCardsController::validateCreateOrUpdate(const QString &a
 {
     Q_UNUSED(groupId)
     if (alias.trimmed().isEmpty()) {
-        return ValidationResult::failure(QStringLiteral("alias_required"), QStringLiteral("Alias is required."));
+        return ValidationResult::failure(QStringLiteral("alias_required"), QStringLiteral("Name is required."));
     }
     if (content.trimmed().isEmpty()) {
         return ValidationResult::failure(QStringLiteral("content_required"), QStringLiteral("Snippet content is required."));
@@ -51,6 +51,26 @@ SnippetCard SnippetCardsController::createCard(const EditorDraft &draft)
     card.orderIndex = m_cards.size();
     card.createdAt = QDateTime::currentDateTimeUtc();
     card.updatedAt = card.createdAt;
+    m_cards.append(card);
+    persist();
+    return card;
+}
+
+SnippetCard SnippetCardsController::createCardFromConversion(const EditorDraft &draft,
+                                                             const QString &id,
+                                                             const QDateTime &createdAt,
+                                                             const QDateTime &lastUsedAt)
+{
+    SnippetCard card;
+    card.id = id;
+    card.alias = draft.alias.trimmed();
+    card.content = draft.snippetContent;
+    card.groupId = draft.groupId.isEmpty() ? QStringLiteral("general") : draft.groupId;
+    card.accentColor = draft.accentColor.isEmpty() ? QStringLiteral("#64748b") : draft.accentColor;
+    card.orderIndex = m_cards.size();
+    card.createdAt = createdAt;
+    card.updatedAt = QDateTime::currentDateTimeUtc();
+    card.lastUsedAt = lastUsedAt;
     m_cards.append(card);
     persist();
     return card;

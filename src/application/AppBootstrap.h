@@ -6,6 +6,7 @@ namespace cardhq {
 
 class ShellFacade;
 class SystemTrayController;
+class ShellIconService;
 
 class AppBootstrap
 {
@@ -13,6 +14,7 @@ public:
     AppBootstrap();
     ~AppBootstrap();
     ShellFacade *facade() const;
+    ShellIconService *shellIconService() const;
 
 private:
     std::unique_ptr<class StoragePaths> m_paths;
@@ -29,6 +31,8 @@ private:
     std::unique_ptr<class ForegroundWindowService> m_foregroundWindowService;
     std::unique_ptr<class InputSimulationService> m_inputSimulationService;
     std::unique_ptr<class ExplorerService> m_explorerService;
+    std::unique_ptr<class ShellOpenService> m_shellOpenService;
+    std::unique_ptr<ShellIconService> m_shellIconService;
     std::unique_ptr<class PathValidatorService> m_pathValidatorService;
     std::unique_ptr<class FileClipboardService> m_fileClipboardService;
     std::unique_ptr<class TopmostWindowService> m_topmostService;

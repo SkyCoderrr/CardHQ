@@ -1,5 +1,6 @@
 #include "application/AppBootstrap.h"
 #include "domain/shared/ThemeMode.h"
+#include "infrastructure/system/ShellIconImageProvider.h"
 #include "presentation/ShellFacade.h"
 
 #include <QColor>
@@ -72,6 +73,8 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    engine.addImageProvider(QStringLiteral("shellicons"),
+                            new cardhq::ShellIconImageProvider(bootstrap.shellIconService()));
     engine.rootContext()->setContextProperty(QStringLiteral("ShellFacade"), facade);
     engine.loadFromModule("CardHQ", "MainWindow");
 

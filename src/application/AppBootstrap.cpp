@@ -29,6 +29,8 @@
 #include "infrastructure/system/ForegroundWindowService.h"
 #include "infrastructure/system/InputSimulationService.h"
 #include "infrastructure/system/NativeFileDialogService.h"
+#include "infrastructure/system/ShellIconService.h"
+#include "infrastructure/system/ShellOpenService.h"
 #include "infrastructure/system/PathValidatorService.h"
 #include "infrastructure/system/PathAccessibilityCache.h"
 #include "infrastructure/system/SystemTrayController.h"
@@ -56,20 +58,24 @@ AppBootstrap::AppBootstrap()
     m_foregroundWindowService->startTracking();
     m_inputSimulationService = std::make_unique<InputSimulationService>();
     m_explorerService = std::make_unique<ExplorerService>();
+    m_shellOpenService = std::make_unique<ShellOpenService>();
+    m_shellIconService = std::make_unique<ShellIconService>();
     m_pathValidatorService = std::make_unique<PathValidatorService>();
     m_fileClipboardService = std::make_unique<FileClipboardService>();
     m_topmostService = std::make_unique<TopmostWindowService>();
     m_dialogService = std::make_unique<NativeFileDialogService>();
     m_systemTrayController = std::make_unique<SystemTrayController>();
     m_themeService = std::make_unique<ThemeService>();
-    m_pathAccessibilityCache = std::make_unique<PathAccessibilityCache>();
+    m_pathAccessibilityCache = std::make_unique<PathAccessibilityCache>(
+        m_pathValidatorService.get(),
+        m_shellIconService.get());
     m_catalogReadModelBuilder = std::make_unique<CatalogReadModelBuilder>();
     m_visibleItemsModel = std::make_unique<VisibleItemsModel>();
     m_groupsModel = std::make_unique<GroupsModel>();
     m_snippetActivationService = std::make_unique<SnippetActivationService>(
         m_clipboardService.get(), m_foregroundWindowService.get(), m_inputSimulationService.get());
     m_pathActivationService = std::make_unique<PathActivationService>(
-        m_explorerService.get(), m_fileClipboardService.get());
+        m_explorerService.get(), m_shellOpenService.get(), m_fileClipboardService.get());
     m_snippetController = std::make_unique<SnippetCardsController>(m_snippetRepo.get(), m_snippetActivationService.get());
     m_pathController = std::make_unique<PathCardsController>(
         m_pathRepo.get(), m_pathValidatorService.get(), m_pathActivationService.get(), m_fileClipboardService.get());
@@ -108,6 +114,11 @@ AppBootstrap::~AppBootstrap() = default;
 ShellFacade *AppBootstrap::facade() const
 {
     return m_shellFacade.get();
+}
+
+ShellIconService *AppBootstrap::shellIconService() const
+{
+    return m_shellIconService.get();
 }
 
 }

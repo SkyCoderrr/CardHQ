@@ -6,6 +6,7 @@
 class QMenu;
 class QSystemTrayIcon;
 class QWindow;
+class QAction;
 
 namespace cardhq {
 
@@ -29,6 +30,8 @@ private:
     QPointer<QWindow> m_window;
     QSystemTrayIcon *m_trayIcon = nullptr;
     QMenu *m_menu = nullptr;
+    QAction *m_openAction = nullptr;
+    QAction *m_exitAction = nullptr;
     bool m_quitting = false;
 };
 

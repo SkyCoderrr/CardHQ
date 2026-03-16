@@ -4,6 +4,7 @@
 
 int run_tst_CatalogReadModelBuilder(int argc, char **argv);
 int run_tst_GroupsModel(int argc, char **argv);
+int run_tst_PathTargetServices(int argc, char **argv);
 int run_tst_QmlComponents(int argc, char **argv);
 int run_tst_ShellController(int argc, char **argv);
 int run_tst_SqliteStorage(int argc, char **argv);
@@ -26,6 +27,10 @@ int main(int argc, char **argv)
     }
     if (shouldRun(QStringLiteral("GroupsModel"))) {
         const int suiteStatus = run_tst_GroupsModel(argc, argv);
+        status |= suiteStatus;
+    }
+    if (shouldRun(QStringLiteral("PathTargetServices"))) {
+        const int suiteStatus = run_tst_PathTargetServices(argc, argv);
         status |= suiteStatus;
     }
     if (shouldRun(QStringLiteral("QmlComponents"))) {

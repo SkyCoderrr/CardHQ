@@ -18,6 +18,7 @@ void EditorDraftStateObject::updateFrom(const EditorDraft &draft)
 QString EditorDraftStateObject::mode() const { return m_state.mode; }
 QString EditorDraftStateObject::cardId() const { return m_state.cardId; }
 QString EditorDraftStateObject::cardType() const { return m_state.cardType; }
+QString EditorDraftStateObject::originalCardType() const { return m_state.originalCardType; }
 QString EditorDraftStateObject::alias() const { return m_state.alias; }
 QString EditorDraftStateObject::groupId() const { return m_state.groupId; }
 QString EditorDraftStateObject::accentColor() const { return m_state.accentColor; }

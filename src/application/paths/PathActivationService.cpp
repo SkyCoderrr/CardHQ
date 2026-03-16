@@ -2,26 +2,42 @@
 
 #include "infrastructure/system/ExplorerService.h"
 #include "infrastructure/system/FileClipboardService.h"
+#include "infrastructure/system/ShellOpenService.h"
 
 namespace cardhq {
 
-PathActivationService::PathActivationService(ExplorerService *explorer, FileClipboardService *fileClipboard)
+PathActivationService::PathActivationService(ExplorerService *explorer,
+                                             ShellOpenService *shellOpen,
+                                             FileClipboardService *fileClipboard)
     : m_explorer(explorer)
+    , m_shellOpen(shellOpen)
     , m_fileClipboard(fileClipboard)
 {
 }
 
-PathActivationResult PathActivationService::open(const QString &normalizedPath) const
+PathActivationResult PathActivationService::open(const QString &normalizedPath, TargetKind kind) const
 {
     PathActivationResult result;
-    result.success = m_explorer->openFolder(normalizedPath);
-    if (result.success) {
-        result.toastTitle = QStringLiteral("Opened");
-        result.toastSubtitle = QStringLiteral("Folder opened in Explorer.");
-    } else {
+
+    if (kind == TargetKind::Directory) {
+        result.success = m_explorer && m_explorer->openFolder(normalizedPath);
+        if (result.success) {
+            result.toastTitle = QStringLiteral("Opened");
+            result.toastSubtitle = QStringLiteral("Folder opened in Explorer.");
+        }
+    } else if (kind == TargetKind::File) {
+        const OpenResult openResult = m_shellOpen ? m_shellOpen->open(normalizedPath) : OpenResult{};
+        result.success = openResult.success;
+        if (result.success) {
+            result.toastTitle = QStringLiteral("Opened");
+            result.toastSubtitle = QStringLiteral("File opened.");
+        }
+    }
+
+    if (!result.success) {
         result.errorCode = QStringLiteral("open_failed");
-        result.toastTitle = QStringLiteral("Open failed");
-        result.toastSubtitle = QStringLiteral("Folder is unavailable.");
+        result.toastTitle = QStringLiteral("Unable to open target");
+        result.toastSubtitle = QStringLiteral("Target is unavailable.");
     }
     return result;
 }

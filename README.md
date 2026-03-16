@@ -1,9 +1,11 @@
 # CardHQ
 
+Current version: `alpha.2`
+
 CardHQ is a Qt 6 / QML desktop utility for managing two kinds of cards:
 
 - `Snippet` cards: text snippets that can be copied or pasted into the last active application.
-- `Path` cards: filesystem destinations that can be opened in Explorer.
+- `Path` cards: filesystem targets that can open folders in Explorer or shell-open files.
 
 The app also supports:
 
@@ -14,6 +16,18 @@ The app also supports:
 - undo
 - always-on-top and tray-related settings
 - Windows-specific clipboard/window integration
+
+## Changelog
+
+### `alpha.2`
+
+- `Path` cards now support both folders and files as targets.
+- File targets use Windows shell-open behavior and async shell icon loading.
+- Broken or inaccessible path targets now render warning state instead of pretending to be valid folders.
+- The add/edit card dialog now uses `Name` terminology and supports `Browse File` plus `Browse Folder`.
+- Editing a card can now convert between `Snippet` and `Path` types while preserving card identity and ordering.
+- Undo toast visibility is now restricted to card-delete toasts instead of unrelated success/error toasts.
+- The system tray icon now exposes a right-click menu with `Open` and `Exit`.
 
 ## Current Architecture
 
@@ -99,7 +113,7 @@ The codebase is now organized into explicit `domain / application / infrastructu
   - Validates, creates, updates, deletes, restores, reloads, and persists path cards.
 
 - `PathActivationService.h/.cpp`
-  - Handles opening folders and path-target activation behavior.
+  - Handles opening folders and shell-opening file targets.
 
 ### `src/domain`
 
@@ -114,6 +128,9 @@ The codebase is now organized into explicit `domain / application / infrastructu
 - `PathCard.h/.cpp`
   - Domain entity for path cards.
   - Includes JSON serialization helpers.
+
+- `PathTargetTypes.h/.cpp`
+  - Shared runtime types for target kind, validation, probing, shell-open, and shell-icon results.
 
 #### `src/domain/shared`
 
@@ -210,16 +227,28 @@ The codebase is now organized into explicit `domain / application / infrastructu
   - Opens folders in Explorer.
 
 - `NativeFileDialogService.h/.cpp`
-  - Native folder/import/export dialogs.
+  - Native file, folder, import, and export dialogs.
 
 - `PathValidatorService.h/.cpp`
-  - Validates and normalizes path card targets.
+  - Validates, normalizes, and classifies path card targets.
+
+- `ShellOpenService.h/.cpp`
+  - Standard Windows shell-open support for file targets.
+
+- `ShellIconService.h/.cpp`
+  - Async-friendly shell icon extraction/cache support for file targets.
+
+- `ShellIconImageProvider.h/.cpp`
+  - QML image-provider bridge for cached shell icons.
 
 - `TopmostWindowService.h/.cpp`
   - Applies always-on-top behavior to the app window.
 
 - `PathAccessibilityCache.h/.cpp`
-  - Async background probe cache for path existence/accessibility checks.
+  - Async background probe cache for target kind, accessibility, and shell-icon metadata.
+
+- `SystemTrayController.h/.cpp`
+  - Tray hide/restore/quit integration and tray context menu.
 
 #### `src/infrastructure/ui`
 
@@ -254,7 +283,7 @@ The codebase is now organized into explicit `domain / application / infrastructu
 
 - `VisibleItemsModel.h/.cpp`
   - QAbstractListModel for visible cards.
-  - Supports incremental row updates and targeted async path accessibility updates.
+  - Supports incremental row updates and targeted async path target/icon updates.
 
 - `GroupsModel.h/.cpp`
   - QAbstractListModel for groups.
@@ -299,9 +328,11 @@ The codebase is now organized into explicit `domain / application / infrastructu
 
 - `ui/qml/cards/CardTile.qml`
   - Visual card tile delegate used by the main card grid.
+  - Renders folder, file shell icon, or broken-target fallback for path cards.
 
 - `ui/qml/cards/AddEditCardDialog.qml`
   - Card create/edit dialog.
+  - Supports file/folder browsing and cross-type edit conversion.
 
 #### Group UI
 

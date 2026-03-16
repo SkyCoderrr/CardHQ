@@ -68,6 +68,7 @@ public:
     bool settingsDialogOpen() const;
     bool groupManagerDialogOpen() const;
     QVariantMap groupManagerState() const;
+    QString browseForFile();
     QString browseForFolder();
 
     void setActiveView(const QString &view);

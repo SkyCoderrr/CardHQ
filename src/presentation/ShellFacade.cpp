@@ -76,6 +76,7 @@ bool ShellFacade::toastVisible() const { return m_controller->toastState().visib
 QString ShellFacade::toastKind() const { return m_controller->toastState().kind; }
 QString ShellFacade::toastTitle() const { return m_controller->toastState().title; }
 QString ShellFacade::toastSubtitle() const { return m_controller->toastState().subtitle; }
+bool ShellFacade::toastUndoAvailable() const { return m_controller->toastState().undoAvailable; }
 QString ShellFacade::toastUndoLabel() const { return m_controller->toastState().undoLabel; }
 QAbstractListModel *ShellFacade::groupsModel() const { return const_cast<GroupsModel *>(m_controller->groupsModel()); }
 QAbstractListModel *ShellFacade::visibleItemsModel() const { return const_cast<VisibleItemsModel *>(m_controller->visibleItemsModel()); }
@@ -91,6 +92,7 @@ void ShellFacade::openEditCardDialog(const QString &cardId, const QString &cardT
 void ShellFacade::closeEditorDialog() { m_controller->closeEditorDialog(); }
 void ShellFacade::setEditorDraftField(const QString &field, const QVariant &value) { m_controller->updateEditorDraftField(field, value); }
 bool ShellFacade::saveCard() { return m_controller->saveEditorDraft(); }
+void ShellFacade::browseForFile() { m_controller->browseForFile(); }
 void ShellFacade::browseForFolder() { m_controller->browseForFolder(); }
 bool ShellFacade::activateCard(const QString &cardId, const QString &cardType) { return m_controller->activateCard(cardId, cardType); }
 bool ShellFacade::pasteIntoPathCard(const QString &cardId) { return m_controller->pasteIntoPathCard(cardId); }

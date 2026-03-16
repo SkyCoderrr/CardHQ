@@ -43,6 +43,7 @@ class ShellFacade : public QObject
     Q_PROPERTY(QString toastKind READ toastKind NOTIFY toastChanged)
     Q_PROPERTY(QString toastTitle READ toastTitle NOTIFY toastChanged)
     Q_PROPERTY(QString toastSubtitle READ toastSubtitle NOTIFY toastChanged)
+    Q_PROPERTY(bool toastUndoAvailable READ toastUndoAvailable NOTIFY toastChanged)
     Q_PROPERTY(QString toastUndoLabel READ toastUndoLabel NOTIFY toastChanged)
     Q_PROPERTY(QAbstractListModel *groupsModel READ groupsModel NOTIFY groupsModelChanged)
     Q_PROPERTY(QAbstractListModel *visibleItemsModel READ visibleItemsModel NOTIFY visibleItemsChanged)
@@ -78,6 +79,7 @@ public:
     QString toastKind() const;
     QString toastTitle() const;
     QString toastSubtitle() const;
+    bool toastUndoAvailable() const;
     QString toastUndoLabel() const;
     QAbstractListModel *groupsModel() const;
     QAbstractListModel *visibleItemsModel() const;
@@ -93,6 +95,7 @@ public:
     Q_INVOKABLE void closeEditorDialog();
     Q_INVOKABLE void setEditorDraftField(const QString &field, const QVariant &value);
     Q_INVOKABLE bool saveCard();
+    Q_INVOKABLE void browseForFile();
     Q_INVOKABLE void browseForFolder();
     Q_INVOKABLE bool activateCard(const QString &cardId, const QString &cardType);
     Q_INVOKABLE bool pasteIntoPathCard(const QString &cardId);

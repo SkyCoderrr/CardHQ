@@ -58,6 +58,21 @@ QString NativeFileDialogService::browseForFolder(void *) const
 #endif
 }
 
+QString NativeFileDialogService::browseForFile(void *) const
+{
+#ifdef Q_OS_WIN
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const COMDLG_FILTERSPEC filters[] = {
+        {L"All Files", L"*.*"}
+    };
+    const QString result = fileDialogPath(FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST, filters, 1, false);
+    CoUninitialize();
+    return result;
+#else
+    return {};
+#endif
+}
+
 QString NativeFileDialogService::openImportFile(void *) const
 {
 #ifdef Q_OS_WIN

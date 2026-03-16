@@ -136,6 +136,10 @@ ApplicationWindow {
                             groupNameText: model.groupName
                             primaryTextContent: model.primaryText
                             accentHex: model.accentColor
+                            pathTargetKind: model.pathTargetKind
+                            brokenTarget: model.brokenTarget
+                            iconKey: model.iconKey
+                            useShellIcon: model.useShellIcon
                             onDragStarted: function(cardId, cardType, visibleOrderIndex) {
                                 cardDragController.beginCardDrag(cardId, cardType, visibleOrderIndex, ShellFacade.activeView)
                             }

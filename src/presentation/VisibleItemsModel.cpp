@@ -21,6 +21,12 @@ bool sameItem(const CardListItem &left, const CardListItem &right)
         && left.primaryText == right.primaryText
         && left.secondaryText == right.secondaryText
         && left.isAccessible == right.isAccessible
+        && left.pathTargetKind == right.pathTargetKind
+        && left.pathAccessible == right.pathAccessible
+        && left.brokenTarget == right.brokenTarget
+        && left.pathStatusText == right.pathStatusText
+        && left.iconKey == right.iconKey
+        && left.useShellIcon == right.useShellIcon
         && left.supportsCopy == right.supportsCopy
         && left.supportsOpen == right.supportsOpen
         && left.supportsPasteInto == right.supportsPasteInto
@@ -29,14 +35,25 @@ bool sameItem(const CardListItem &left, const CardListItem &right)
         && left.warningText == right.warningText;
 }
 
-bool applyPathAccessibility(CardListItem &item, bool isAccessible)
+bool applyPathProbe(CardListItem &item, const PathProbeResult &probe)
 {
-    const bool nextSupportsOpen = isAccessible;
-    const bool nextHasWarning = !isAccessible;
+    const bool brokenTarget = probe.kind == TargetKind::Invalid
+        || probe.kind == TargetKind::Missing
+        || probe.kind == TargetKind::Inaccessible;
+    const bool nextSupportsOpen = !brokenTarget;
+    const bool nextHasWarning = brokenTarget;
     const QString nextWarningCode = nextHasWarning ? QStringLiteral("path_unavailable") : QString();
-    const QString nextWarningText = nextHasWarning ? QStringLiteral("Destination folder is unavailable.") : QString();
+    const QString nextWarningText = nextHasWarning ? QStringLiteral("Unable to open target") : QString();
+    const QString nextPathStatusText = nextHasWarning ? QStringLiteral("Unable to open target") : QString();
+    const bool nextUseShellIcon = probe.kind == TargetKind::File && probe.iconAvailable && !probe.iconKey.isEmpty();
 
-    if (item.isAccessible == isAccessible
+    if (item.isAccessible == probe.accessible
+        && item.pathTargetKind == probe.kind
+        && item.pathAccessible == probe.accessible
+        && item.brokenTarget == brokenTarget
+        && item.pathStatusText == nextPathStatusText
+        && item.iconKey == probe.iconKey
+        && item.useShellIcon == nextUseShellIcon
         && item.supportsOpen == nextSupportsOpen
         && item.hasWarning == nextHasWarning
         && item.warningCode == nextWarningCode
@@ -44,7 +61,13 @@ bool applyPathAccessibility(CardListItem &item, bool isAccessible)
         return false;
     }
 
-    item.isAccessible = isAccessible;
+    item.isAccessible = probe.accessible;
+    item.pathTargetKind = probe.kind;
+    item.pathAccessible = probe.accessible;
+    item.brokenTarget = brokenTarget;
+    item.pathStatusText = nextPathStatusText;
+    item.iconKey = probe.iconKey;
+    item.useShellIcon = nextUseShellIcon;
     item.supportsOpen = nextSupportsOpen;
     item.hasWarning = nextHasWarning;
     item.warningCode = nextWarningCode;
@@ -85,6 +108,12 @@ QVariant VisibleItemsModel::data(const QModelIndex &index, int role) const
     case PrimaryTextRole: return item.primaryText;
     case SecondaryTextRole: return item.secondaryText;
     case IsAccessibleRole: return item.isAccessible;
+    case PathTargetKindRole: return toString(item.pathTargetKind);
+    case PathAccessibleRole: return item.pathAccessible;
+    case BrokenTargetRole: return item.brokenTarget;
+    case PathStatusTextRole: return item.pathStatusText;
+    case IconKeyRole: return item.iconKey;
+    case UseShellIconRole: return item.useShellIcon;
     case SupportsCopyRole: return item.supportsCopy;
     case SupportsOpenRole: return item.supportsOpen;
     case SupportsPasteIntoRole: return item.supportsPasteInto;
@@ -112,6 +141,12 @@ QHash<int, QByteArray> VisibleItemsModel::roleNames() const
         {PrimaryTextRole, "primaryText"},
         {SecondaryTextRole, "secondaryText"},
         {IsAccessibleRole, "isAccessible"},
+        {PathTargetKindRole, "pathTargetKind"},
+        {PathAccessibleRole, "pathAccessible"},
+        {BrokenTargetRole, "brokenTarget"},
+        {PathStatusTextRole, "pathStatusText"},
+        {IconKeyRole, "iconKey"},
+        {UseShellIconRole, "useShellIcon"},
         {SupportsCopyRole, "supportsCopy"},
         {SupportsOpenRole, "supportsOpen"},
         {SupportsPasteIntoRole, "supportsPasteInto"},
@@ -186,11 +221,17 @@ void VisibleItemsModel::replaceAll(QVector<CardListItem> items)
     }
 }
 
-bool VisibleItemsModel::updatePathAccessibility(const QString &path, bool isAccessible)
+bool VisibleItemsModel::updatePathProbe(const QString &path, const PathProbeResult &probe)
 {
     bool changed = false;
     const QVector<int> changedRoles = {
         IsAccessibleRole,
+        PathTargetKindRole,
+        PathAccessibleRole,
+        BrokenTargetRole,
+        PathStatusTextRole,
+        IconKeyRole,
+        UseShellIconRole,
         SupportsOpenRole,
         HasWarningRole,
         WarningCodeRole,
@@ -203,7 +244,7 @@ bool VisibleItemsModel::updatePathAccessibility(const QString &path, bool isAcce
             continue;
         }
 
-        if (!applyPathAccessibility(item, isAccessible)) {
+        if (!applyPathProbe(item, probe)) {
             continue;
         }
 

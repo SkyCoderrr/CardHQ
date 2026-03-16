@@ -69,22 +69,27 @@ This document details the functional intentions, expected behaviors, and interac
 
 ## 7. Path Card Specifics
 
-* **Intention:** Quick navigation to deeply nested OS directories.
-* **Expected Behavior:** Displays the raw directory path string, wrapping to 2 lines.
+* **Intention:** Quick navigation to filesystem targets including folders and files.
+* **Expected Behavior:** Displays the raw target path string, wrapping to 2 lines.
 * **Execution Interaction:**
-  * Clicking the `Open` footer button OR anywhere on the main card surface sends a command to the OS to open the file explorer at the target destination.
-  * Cursor displays as `hand2` when hovering over a valid path destination.
+  * Clicking the `Open` footer button OR anywhere on the main card surface opens Explorer for folder targets and shell-opens file targets.
+  * Cursor displays as `hand2` when hovering over a valid path target.
+* **Visual Interaction:**
+  * Folder targets render with folder identity.
+  * File targets render a shell-derived icon.
+  * Missing or inaccessible targets render warning/broken-target state and fail with an error toast on activation.
 
 ## 8. Add/Edit Card Dialog
 
 * **Intention:** Provide a unified form for creating and modifying both card types without needing separate dialog structures.
 * **Type Segment Interaction:**
   * Clicking `Snippet Card` reveals the multi-line text area for snippet entry.
-  * Clicking `Path Card` replaces the text area with a single-line input and a `Browse...` button, which opens the native OS directory selection dialog.
+  * Clicking `Path Card` replaces the text area with a single-line input and `Browse File` plus `Browse Folder` actions.
+  * When editing an existing card, changing the type converts the card instead of forcing a manual recreate flow.
 * **Color Picker Interaction:**
   * Clicking one of the 6 circular swatches applies a `2 px` selected border. This sets the `accent_color` property for the card.
 * **Save/Cancel Behavior:**
-  * **Save:** Validates inputs (e.g., ensures Alias is not empty). Closes the dialog and commits data. Triggerable via `Enter` key.
+  * **Save:** Validates inputs (e.g., ensures Name is not empty). Closes the dialog and commits data. Triggerable via `Enter` key.
   * **Cancel:** Closes the dialog discarding all changes. Triggerable via `Escape` key.
 
 ## 9. Group Manager Dialog
@@ -106,6 +111,7 @@ This document details the functional intentions, expected behaviors, and interac
   * **Import:** Triggers an OS open dialog to read a JSON file, prompting the user before overwriting existing data.
 * **Window Behavior Interaction:**
   * **Close to tray / Minimize to tray:** Toggling these checkboxes immediately updates the intercept logic for OS-level window close/minimize events.
+  * The tray icon exposes a right-click menu with `Open` and `Exit`.
 * **Appearance Interaction:**
   * Selecting from the OptionMenu (`System Default`, `Dark`, `Light`) immediately propagates the selected theme constants across all UI components.
 
@@ -116,5 +122,5 @@ This document details the functional intentions, expected behaviors, and interac
   * Renders dynamically at the bottom right corner of the root window (`24 px` offset).
   * Auto-dismisses completely after `3200 ms` if not interacted with.
 * **Interactions:**
-  * **Undo Button:** If triggered by a delete action, clicking `Undo` executes the inverse payload to restore the item, immediately dismissing the toast.
+  * **Undo Button:** If triggered by a card delete action, clicking `Undo` executes the inverse payload to restore the item, immediately dismissing the toast.
   * **Close (✕) Button:** Dismisses the popup visually before the timeout without triggering undo.

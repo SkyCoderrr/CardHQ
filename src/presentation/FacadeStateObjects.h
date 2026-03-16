@@ -14,6 +14,7 @@ class EditorDraftStateObject : public QObject
     Q_PROPERTY(QString mode READ mode NOTIFY changed)
     Q_PROPERTY(QString cardId READ cardId NOTIFY changed)
     Q_PROPERTY(QString cardType READ cardType NOTIFY changed)
+    Q_PROPERTY(QString originalCardType READ originalCardType NOTIFY changed)
     Q_PROPERTY(QString alias READ alias NOTIFY changed)
     Q_PROPERTY(QString groupId READ groupId NOTIFY changed)
     Q_PROPERTY(QString accentColor READ accentColor NOTIFY changed)
@@ -32,6 +33,7 @@ public:
     QString mode() const;
     QString cardId() const;
     QString cardType() const;
+    QString originalCardType() const;
     QString alias() const;
     QString groupId() const;
     QString accentColor() const;

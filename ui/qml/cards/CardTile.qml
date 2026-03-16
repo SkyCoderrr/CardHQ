@@ -17,6 +17,10 @@ Item {
     property string groupNameText: ""
     property string primaryTextContent: ""
     property color accentHex: "#64748b"
+    property string pathTargetKind: "directory"
+    property bool brokenTarget: false
+    property string iconKey: ""
+    property bool useShellIcon: false
     property bool hovered: mouseArea.containsMouse
 
     signal dragStarted(string cardId, string cardType, int visibleOrderIndex)
@@ -81,7 +85,7 @@ Item {
             id: mouseArea
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: delegateRoot.cardType === "path" ? Qt.PointingHandCursor : Qt.ArrowCursor
+            cursorShape: Qt.PointingHandCursor
             onClicked: ShellFacade.activateCard(delegateRoot.cardId, delegateRoot.cardType)
         }
 
@@ -94,11 +98,32 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
 
-                Label {
-                    text: delegateRoot.cardType === "path" ? "\ud83d\udcc1" : "\ud83d\udcc4"
-                    font.pixelSize: 34
-                    color: AppTheme.textSecondary
+                Item {
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
                     Layout.alignment: Qt.AlignTop
+
+                    Label {
+                        anchors.centerIn: parent
+                        visible: delegateRoot.cardType !== "path" || !delegateRoot.useShellIcon
+                        text: delegateRoot.cardType === "path"
+                            ? (delegateRoot.brokenTarget
+                                ? "\u26a0"
+                                : (delegateRoot.pathTargetKind === "file" ? "\ud83d\udcc4" : "\ud83d\udcc1"))
+                            : "\ud83d\udcc4"
+                        font.pixelSize: 34
+                        color: delegateRoot.brokenTarget ? "#f59e0b" : AppTheme.textSecondary
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        visible: delegateRoot.cardType === "path" && delegateRoot.useShellIcon && delegateRoot.iconKey !== ""
+                        source: visible ? "image://shellicons/" + delegateRoot.iconKey : ""
+                        sourceSize.width: 32
+                        sourceSize.height: 32
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
                 }
 
                 ColumnLayout {
@@ -203,5 +228,6 @@ Item {
                 }
             }
         }
+
     }
 }

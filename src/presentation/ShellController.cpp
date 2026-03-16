@@ -63,9 +63,9 @@ ShellController::ShellController(CardCatalogStore *cardCatalog,
     connect(m_toastAutoDismissTimer, &QTimer::timeout, this, &ShellController::expireToast);
 
     if (m_pathAccessibility) {
-        connect(m_pathAccessibility, &PathAccessibilityCache::accessibilityResolved, this,
-                [this](const QString &path, bool isAccessible) {
-                    if (m_visibleItems && m_visibleItems->updatePathAccessibility(path, isAccessible)) {
+        connect(m_pathAccessibility, &PathAccessibilityCache::probeResolved, this,
+                [this](const QString &path, const PathProbeResult &probe) {
+                    if (m_visibleItems && m_visibleItems->updatePathProbe(path, probe)) {
                         emit visibleItemsChanged();
                     }
                 });
@@ -104,6 +104,15 @@ QVariantMap ShellController::groupManagerState() const { return m_groupStore->ma
 QString ShellController::browseForFolder()
 {
     const QString path = m_cardCatalog->browseForFolder(m_windowHandle);
+    if (!path.isEmpty()) {
+        emit editorDraftChanged();
+    }
+    return path;
+}
+
+QString ShellController::browseForFile()
+{
+    const QString path = m_cardCatalog->browseForFile(m_windowHandle);
     if (!path.isEmpty()) {
         emit editorDraftChanged();
     }
@@ -316,7 +325,11 @@ bool ShellController::deleteGroup(const QString &id)
     if (result.navigationChanged) {
         m_nav.selectedGroupId = result.selectedGroupId;
     }
-    m_lastUndo = result.undo;
+    if (result.toastUndo && result.undo.has_value()) {
+        m_lastUndo = result.undo;
+    } else {
+        m_lastUndo.reset();
+    }
     rebuildAllReadModels();
     showToast(result.toastKind, result.toastTitle, result.toastSubtitle, result.toastUndo);
     emit undoChanged();
@@ -493,7 +506,7 @@ void ShellController::rebuildVisibleItems()
         m_cardCatalog->pathCards(),
         orderedRefs,
         [this](const QString &path) {
-            return m_pathAccessibility ? m_pathAccessibility->lookupOrQueue(path) : false;
+            return m_pathAccessibility ? m_pathAccessibility->lookupOrQueue(path) : std::nullopt;
         });
     m_visibleItems->replaceAll(items);
     emit visibleItemsChanged();

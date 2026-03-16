@@ -25,6 +25,7 @@ public:
                  InsertPlacement placement);
     void onCardCreated(const CardRef &ref);
     void onCardDeleted(const CardRef &ref);
+    void replaceCard(const CardRef &oldRef, const CardRef &newRef);
     void onCardRestored(const CardRef &ref,
                         std::optional<int> allIndex,
                         std::optional<int> snippetIndex,

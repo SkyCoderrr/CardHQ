@@ -129,12 +129,16 @@ This document provides exact geometry, layout, behavioral specifications, and th
 
 ## 8. Path Card Specifics
 
-* **Body Content:** Displays the folder directory path.
+* **Body Content:** Displays the filesystem target path.
 * **Primary Action (Footer Left):**
     * Button: `Open`.
     * Width: `54`, Height `26`.
     * Tone: Secondary Button Palette.
-* **Click Surface Interaction:** Clicking the main card surface opens the OS file explorer to the destination path. Cursor is `hand2`.
+* **Click Surface Interaction:** Clicking the main card surface opens Explorer for folder targets and shell-opens file targets. Cursor is `hand2`.
+* **Icon Behavior:**
+    * Directory target: folder icon.
+    * File target: shell-derived file/app icon.
+    * Missing/inaccessible target: warning/broken-target fallback icon.
 
 ## 9. Setup Dialog
 
@@ -151,6 +155,7 @@ This document provides exact geometry, layout, behavioral specifications, and th
     * Label: `WINDOW BEHAVIOR`.
     * Checkbox: `Close to system tray`. Height `24`.
     * Checkbox: `Minimize to system tray`. Height `24`.
+    * Tray icon context menu provides `Open` and `Exit`.
 * **Section 3: Appearance:**
     * Label: `APPEARANCE`.
     * OptionMenu: `Theme` (`System Default`, `Dark`, `Light`). Width `180`, Height `32`.
@@ -171,10 +176,11 @@ This document provides exact geometry, layout, behavioral specifications, and th
 * **Components:**
   * **Header:** Title `Add Card` or `Edit Card`, Font size `18 px`, Weight `DemiBold`.
   * **Type Segment:** Repurposed `ModeSegment` to toggle Snippet/Path modes. Implicit size `200 x 36`.
-  * **Alias Field:** Width `552`, Radius `6`, Border width `1`.
+  * **Name Field:** Width `552`, Radius `6`, Border width `1`.
   * **Group Picker:** Layout `Flow`, spacing `8`. Max height `110`, clip enabled.
   * **Content Block:** * If Snippet: Wrap mode enabled multi-line text area.
-    * If Path: Single line input with a trailing "Browse..." button.
+    * If Path: Single line input with `Browse File` and `Browse Folder` buttons.
+  * **Validation Text:** Renders below the content block without overlapping the browse actions.
   * **Footer:** Contains a `ColorPickerRow` (spacing `12`, circular swatches `32 x 32`) on the left, and `Cancel` (ghost tone) and `Save Card` (primary tone) buttons on the right.
 
 ## 11. Group Manager Dialog
@@ -216,3 +222,4 @@ This document provides exact geometry, layout, behavioral specifications, and th
   * Action Buttons: `Undo` (compact secondary, height `28`), Close `✕` (compact ghost, explicitly `32 px` wide).
 * **Behavior:**
   * Dismisses automatically after `3200 ms`.
+  * `Undo` appears only for card deletion toasts.

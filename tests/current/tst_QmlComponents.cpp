@@ -70,6 +70,7 @@ class MockShellFacade final : public QObject
     Q_PROPERTY(QString toastKind READ toastKind WRITE setToastKind NOTIFY toastChanged)
     Q_PROPERTY(QString toastTitle READ toastTitle WRITE setToastTitle NOTIFY toastChanged)
     Q_PROPERTY(QString toastSubtitle READ toastSubtitle WRITE setToastSubtitle NOTIFY toastChanged)
+    Q_PROPERTY(bool toastUndoAvailable READ toastUndoAvailable WRITE setToastUndoAvailable NOTIFY toastChanged)
     Q_PROPERTY(QString toastUndoLabel READ toastUndoLabel WRITE setToastUndoLabel NOTIFY toastChanged)
     Q_PROPERTY(bool hasUndoAction READ hasUndoAction WRITE setHasUndoAction NOTIFY toastChanged)
     Q_PROPERTY(QString activeView READ activeView WRITE setActiveViewValue NOTIFY activeViewChanged)
@@ -100,6 +101,7 @@ public:
     QString toastKind() const { return m_toastKind; }
     QString toastTitle() const { return m_toastTitle; }
     QString toastSubtitle() const { return m_toastSubtitle; }
+    bool toastUndoAvailable() const { return m_toastUndoAvailable; }
     QString toastUndoLabel() const { return m_toastUndoLabel; }
     bool hasUndoAction() const { return m_hasUndoAction; }
     QString activeView() const { return m_activeView; }
@@ -160,6 +162,15 @@ public:
         emit toastChanged();
     }
 
+    void setToastUndoAvailable(bool value)
+    {
+        if (m_toastUndoAvailable == value) {
+            return;
+        }
+        m_toastUndoAvailable = value;
+        emit toastChanged();
+    }
+
     void setToastUndoLabel(const QString &value)
     {
         m_toastUndoLabel = value;
@@ -217,6 +228,8 @@ public:
     Q_INVOKABLE void activateCard(const QString &, const QString &) {}
     Q_INVOKABLE void openEditCardDialog(const QString &, const QString &) { openEditCalls += 1; }
     Q_INVOKABLE void deleteCard(const QString &, const QString &) { deleteCalls += 1; }
+    Q_INVOKABLE void browseForFile() {}
+    Q_INVOKABLE void browseForFolder() {}
     Q_INVOKABLE void undoLastAction() { undoCalls += 1; }
     Q_INVOKABLE void dismissToast() { dismissCalls += 1; }
     Q_INVOKABLE void setActiveView(const QString &value)
@@ -257,6 +270,7 @@ private:
     QString m_toastKind = QStringLiteral("success");
     QString m_toastTitle = QStringLiteral("Done");
     QString m_toastSubtitle = QStringLiteral("Subtitle");
+    bool m_toastUndoAvailable = false;
     QString m_toastUndoLabel = QStringLiteral("Undo");
     bool m_hasUndoAction = false;
     QString m_activeView = QStringLiteral("all");
@@ -373,7 +387,7 @@ private slots:
         QVERIFY(closeButton);
         const qreal closeXWithoutUndo = closeButton->property("x").toReal();
 
-        harness.facade.setHasUndoAction(true);
+        harness.facade.setToastUndoAvailable(true);
         QCoreApplication::processEvents();
 
         QObject *undoButton = findObjectByText(root.get(), QStringLiteral("Undo"));

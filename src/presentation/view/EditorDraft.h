@@ -9,6 +9,7 @@ struct EditorDraft {
     QString mode;
     QString cardId;
     QString cardType;
+    QString originalCardType;
     QString alias;
     QString groupId;
     QString accentColor;

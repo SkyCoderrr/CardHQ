@@ -1,6 +1,8 @@
 #include "infrastructure/system/PathAccessibilityCache.h"
 
-#include <QFileInfo>
+#include "infrastructure/system/PathValidatorService.h"
+#include "infrastructure/system/ShellIconService.h"
+
 #include <QMetaObject>
 
 namespace cardhq {
@@ -9,20 +11,36 @@ namespace {
 constexpr qint64 kCacheTtlMs = 2000;
 }
 
-PathProbeWorker::PathProbeWorker(QObject *parent)
+PathProbeWorker::PathProbeWorker(PathValidatorService *validator,
+                                 ShellIconService *shellIconService,
+                                 QObject *parent)
     : QObject(parent)
+    , m_validator(validator)
+    , m_shellIconService(shellIconService)
 {
 }
 
 void PathProbeWorker::probePath(const QString &path)
 {
-    emit probeFinished(path, QFileInfo(path).exists());
+    PathProbeResult result;
+    if (m_validator) {
+        result = m_validator->probePath(path);
+    }
+    if (result.accessible && result.kind == TargetKind::File && m_shellIconService) {
+        const ShellIconResult icon = m_shellIconService->resolveFileIcon(result.normalizedPath, QSize(32, 32));
+        result.iconAvailable = icon.success;
+        result.iconKey = icon.iconKey;
+    }
+    emit probeFinished(path, result);
 }
 
-PathAccessibilityCache::PathAccessibilityCache(QObject *parent)
+PathAccessibilityCache::PathAccessibilityCache(PathValidatorService *validator,
+                                               ShellIconService *shellIconService,
+                                               QObject *parent)
     : QObject(parent)
 {
-    m_worker = new PathProbeWorker();
+    qRegisterMetaType<PathProbeResult>("PathProbeResult");
+    m_worker = new PathProbeWorker(validator, shellIconService);
     m_worker->moveToThread(&m_workerThread);
     connect(&m_workerThread, &QThread::finished, m_worker, &QObject::deleteLater);
     connect(m_worker, &PathProbeWorker::probeFinished, this, &PathAccessibilityCache::handleProbeFinished);
@@ -35,30 +53,22 @@ PathAccessibilityCache::~PathAccessibilityCache()
     m_workerThread.wait();
 }
 
-bool PathAccessibilityCache::lookupOrQueue(const QString &path)
+std::optional<PathProbeResult> PathAccessibilityCache::lookupOrQueue(const QString &path)
 {
-    bool known = false;
-    const bool accessible = lastKnownAccessible(path, &known);
-    if (!known || !entryIsFresh(m_entries.value(path), QDateTime::currentDateTimeUtc())) {
+    const auto cached = lastKnownResult(path);
+    if (!cached.has_value() || !entryIsFresh(m_entries.value(path), QDateTime::currentDateTimeUtc())) {
         queueProbe(path);
     }
-    return accessible;
+    return cached;
 }
 
-bool PathAccessibilityCache::lastKnownAccessible(const QString &path, bool *known) const
+std::optional<PathProbeResult> PathAccessibilityCache::lastKnownResult(const QString &path) const
 {
     const auto it = m_entries.constFind(path);
     if (it == m_entries.constEnd()) {
-        if (known) {
-            *known = false;
-        }
-        return false;
+        return std::nullopt;
     }
-
-    if (known) {
-        *known = true;
-    }
-    return it->isAccessible;
+    return it->probe;
 }
 
 void PathAccessibilityCache::invalidate(const QString &path)
@@ -73,19 +83,23 @@ void PathAccessibilityCache::clear()
     m_pendingPaths.clear();
 }
 
-void PathAccessibilityCache::handleProbeFinished(const QString &path, bool isAccessible)
+void PathAccessibilityCache::handleProbeFinished(const QString &path, const PathProbeResult &result)
 {
     m_pendingPaths.remove(path);
 
     Entry entry;
-    entry.isAccessible = isAccessible;
+    entry.probe = result;
     entry.checkedAt = QDateTime::currentDateTimeUtc();
 
     const auto it = m_entries.constFind(path);
-    const bool changed = it == m_entries.constEnd() || it->isAccessible != isAccessible;
+    const bool changed = it == m_entries.constEnd()
+        || it->probe.kind != result.kind
+        || it->probe.accessible != result.accessible
+        || it->probe.iconAvailable != result.iconAvailable
+        || it->probe.iconKey != result.iconKey;
     m_entries.insert(path, entry);
     if (changed) {
-        emit accessibilityResolved(path, isAccessible);
+        emit probeResolved(path, result);
     }
 }
 

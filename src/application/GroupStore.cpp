@@ -155,11 +155,9 @@ GroupCommandResult GroupStore::deleteGroup(const QString &id, const QString &sel
 
     result.success = true;
     result.readModelsChanged = true;
-    result.undo = undo;
     result.toastKind = QStringLiteral("undoable");
     result.toastTitle = QStringLiteral("Deleted");
     result.toastSubtitle = QStringLiteral("Group removed.");
-    result.toastUndo = true;
     if (selectedGroupId == id) {
         result.navigationChanged = true;
         result.selectedGroupId = QStringLiteral("general");

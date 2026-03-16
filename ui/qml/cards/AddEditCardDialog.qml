@@ -93,7 +93,7 @@ Dialog {
             spacing: 4
 
             Label {
-                text: "Alias / Name"
+                text: "Name"
                 color: AppTheme.textPrimary
                 font.pixelSize: 12
             }
@@ -162,16 +162,25 @@ Dialog {
             spacing: 4
 
             Label {
-                text: ShellFacade.editorDraft.cardType === "snippet" ? "Snippet Content" : "Directory Path"
+                text: ShellFacade.editorDraft.cardType === "snippet" ? "Snippet Content" : "Target"
                 color: AppTheme.textPrimary
                 font.pixelSize: 12
             }
 
             Loader {
                 Layout.fillWidth: true
-                Layout.preferredHeight: ShellFacade.editorDraft.cardType === "snippet" ? 120 : 36
+                Layout.preferredHeight: ShellFacade.editorDraft.cardType === "snippet" ? 120 : 84
                 sourceComponent: ShellFacade.editorDraft.cardType === "snippet" ? snippetInput : pathInput
             }
+        }
+
+        Label {
+            visible: ShellFacade.editorDraft.validationMessages.length > 0
+            text: ShellFacade.editorDraft.validationMessages.length > 0 ? ShellFacade.editorDraft.validationMessages[0] : ""
+            color: "#ef4444"
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
         }
 
         Item { Layout.fillHeight: true }
@@ -235,18 +244,32 @@ Dialog {
 
     Component {
         id: pathInput
-        RowLayout {
+        ColumnLayout {
+            spacing: 8
+
             StyledTextField {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 text: ShellFacade.editorDraft.pathValue !== undefined ? ShellFacade.editorDraft.pathValue : ""
                 onTextEdited: ShellFacade.setEditorDraftField("pathValue", text)
             }
-            StyledButton {
-                text: "Browse..."
-                Layout.preferredHeight: 36
-                implicitWidth: 80
-                onClicked: ShellFacade.browseForFolder()
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                StyledButton {
+                    text: "Browse File"
+                    Layout.preferredHeight: 36
+                    implicitWidth: 100
+                    onClicked: ShellFacade.browseForFile()
+                }
+
+                StyledButton {
+                    text: "Browse Folder"
+                    Layout.preferredHeight: 36
+                    implicitWidth: 110
+                    onClicked: ShellFacade.browseForFolder()
+                }
             }
         }
     }

@@ -107,6 +107,23 @@ void CardOrderingController::onCardDeleted(const CardRef &ref)
     save();
 }
 
+void CardOrderingController::replaceCard(const CardRef &oldRef, const CardRef &newRef)
+{
+    const int allIndex = indexInScope(OrderScope::All, oldRef);
+
+    removeFrom(&m_state.allOrder, oldRef);
+    removeFrom(&m_state.snippetOrder, oldRef);
+    removeFrom(&m_state.pathOrder, oldRef);
+
+    insertAt(&m_state.allOrder, newRef, allIndex >= 0 ? std::optional<int>(allIndex) : std::nullopt);
+    if (newRef.type == CardType::Snippet) {
+        m_state.snippetOrder.append(newRef);
+    } else {
+        m_state.pathOrder.append(newRef);
+    }
+    save();
+}
+
 void CardOrderingController::onCardRestored(const CardRef &ref,
                                             std::optional<int> allIndex,
                                             std::optional<int> snippetIndex,

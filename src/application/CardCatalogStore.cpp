@@ -80,9 +80,19 @@ QVector<CardRef> CardCatalogStore::liveCardRefs() const
     return refs;
 }
 
+QString CardCatalogStore::browseForFile(void *windowHandle)
+{
+    const QString path = m_fileDialogs ? m_fileDialogs->browseForFile(windowHandle) : QString();
+    if (!path.isEmpty()) {
+        m_editorDraft.pathValue = path;
+        validateEditorDraft();
+    }
+    return path;
+}
+
 QString CardCatalogStore::browseForFolder(void *windowHandle)
 {
-    const QString path = m_fileDialogs->browseForFolder(windowHandle);
+    const QString path = m_fileDialogs ? m_fileDialogs->browseForFolder(windowHandle) : QString();
     if (!path.isEmpty()) {
         m_editorDraft.pathValue = path;
         validateEditorDraft();
@@ -106,6 +116,7 @@ bool CardCatalogStore::openEditDraft(const QString &id, const QString &type)
     m_editorDraft.mode = QStringLiteral("edit");
     m_editorDraft.cardId = id;
     m_editorDraft.cardType = type;
+    m_editorDraft.originalCardType = type;
 
     if (type == QStringLiteral("path")) {
         const auto card = m_paths->findById(id);
@@ -156,9 +167,40 @@ SaveDraftResult CardCatalogStore::saveEditorDraft()
     }
 
     if (m_editorDraft.mode == QStringLiteral("edit")) {
-        result.success = m_editorDraft.cardType == QStringLiteral("path")
-            ? m_paths->updateCard(m_editorDraft)
-            : m_snippets->updateCard(m_editorDraft);
+        if (m_editorDraft.originalCardType != m_editorDraft.cardType) {
+            const CardRef oldRef{cardTypeFromString(m_editorDraft.originalCardType), m_editorDraft.cardId};
+            const CardRef newRef{cardTypeFromString(m_editorDraft.cardType), m_editorDraft.cardId};
+
+            if (m_editorDraft.originalCardType == QStringLiteral("path")
+                && m_editorDraft.cardType == QStringLiteral("snippet")) {
+                const auto existing = m_paths->findById(m_editorDraft.cardId);
+                if (existing.has_value()) {
+                    m_snippets->createCardFromConversion(m_editorDraft,
+                                                         existing->id,
+                                                         existing->createdAt,
+                                                         existing->lastUsedAt);
+                    result.success = m_paths->deleteCard(m_editorDraft.cardId, nullptr);
+                }
+            } else if (m_editorDraft.originalCardType == QStringLiteral("snippet")
+                       && m_editorDraft.cardType == QStringLiteral("path")) {
+                const auto existing = m_snippets->findById(m_editorDraft.cardId);
+                if (existing.has_value()) {
+                    m_paths->createCardFromConversion(m_editorDraft,
+                                                      existing->id,
+                                                      existing->createdAt,
+                                                      existing->lastUsedAt);
+                    result.success = m_snippets->deleteCard(m_editorDraft.cardId, nullptr);
+                }
+            }
+
+            if (result.success) {
+                m_ordering->replaceCard(oldRef, newRef);
+            }
+        } else {
+            result.success = m_editorDraft.cardType == QStringLiteral("path")
+                ? m_paths->updateCard(m_editorDraft)
+                : m_snippets->updateCard(m_editorDraft);
+        }
     } else {
         if (m_editorDraft.cardType == QStringLiteral("path")) {
             const PathCard card = m_paths->createCard(m_editorDraft);

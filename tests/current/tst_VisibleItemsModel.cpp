@@ -31,6 +31,7 @@ private slots:
         path.groupName = QStringLiteral("Work");
         path.accentColor = QStringLiteral("#222222");
         path.primaryText = QStringLiteral("C:/Temp");
+        path.pathTargetKind = TargetKind::Directory;
         path.supportsOpen = true;
 
         model.replaceAll({snippet, path});
@@ -48,7 +49,7 @@ private slots:
         QCOMPARE(model.data(model.index(1, 0), VisibleItemsModel::TypeRole).toString(), QStringLiteral("snippet"));
     }
 
-    void updatePathAccessibility_updatesMatchingPathRows()
+    void updatePathProbe_updatesMatchingPathRows()
     {
         VisibleItemsModel model;
 
@@ -57,6 +58,7 @@ private slots:
         firstPath.type = CardType::Path;
         firstPath.alias = QStringLiteral("Missing");
         firstPath.primaryText = QStringLiteral("C:/Missing");
+        firstPath.pathTargetKind = TargetKind::Directory;
         firstPath.supportsOpen = true;
 
         CardListItem secondPath = firstPath;
@@ -72,14 +74,20 @@ private slots:
 
         model.replaceAll({firstPath, secondPath, snippet});
 
-        QVERIFY(model.updatePathAccessibility(QStringLiteral("C:/Missing"), false));
+        PathProbeResult missingProbe;
+        missingProbe.normalizedPath = QStringLiteral("C:/Missing");
+        missingProbe.kind = TargetKind::Missing;
+        missingProbe.accessible = false;
+        QVERIFY(model.updatePathProbe(QStringLiteral("C:/Missing"), missingProbe));
         QVERIFY(!model.data(model.index(0, 0), VisibleItemsModel::IsAccessibleRole).toBool());
+        QCOMPARE(model.data(model.index(0, 0), VisibleItemsModel::PathTargetKindRole).toString(), QStringLiteral("missing"));
+        QVERIFY(model.data(model.index(0, 0), VisibleItemsModel::BrokenTargetRole).toBool());
         QVERIFY(model.data(model.index(0, 0), VisibleItemsModel::HasWarningRole).toBool());
         QCOMPARE(model.data(model.index(0, 0), VisibleItemsModel::WarningCodeRole).toString(), QStringLiteral("path_unavailable"));
 
         QVERIFY(model.data(model.index(1, 0), VisibleItemsModel::IsAccessibleRole).toBool());
         QVERIFY(!model.data(model.index(2, 0), VisibleItemsModel::HasWarningRole).toBool());
-        QVERIFY(!model.updatePathAccessibility(QStringLiteral("C:/Missing"), false));
+        QVERIFY(!model.updatePathProbe(QStringLiteral("C:/Missing"), missingProbe));
     }
 };
 

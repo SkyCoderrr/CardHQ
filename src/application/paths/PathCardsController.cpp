@@ -56,6 +56,26 @@ PathCard PathCardsController::createCard(const EditorDraft &draft)
     return card;
 }
 
+PathCard PathCardsController::createCardFromConversion(const EditorDraft &draft,
+                                                       const QString &id,
+                                                       const QDateTime &createdAt,
+                                                       const QDateTime &lastUsedAt)
+{
+    PathCard card;
+    card.id = id;
+    card.alias = draft.alias.trimmed();
+    card.path = m_validator->normalizePath(draft.pathValue);
+    card.groupId = draft.groupId.isEmpty() ? QStringLiteral("general") : draft.groupId;
+    card.accentColor = draft.accentColor.isEmpty() ? QStringLiteral("#64748b") : draft.accentColor;
+    card.orderIndex = m_cards.size();
+    card.createdAt = createdAt;
+    card.updatedAt = QDateTime::currentDateTimeUtc();
+    card.lastUsedAt = lastUsedAt;
+    m_cards.append(card);
+    persist();
+    return card;
+}
+
 bool PathCardsController::updateCard(const EditorDraft &draft)
 {
     auto it = std::find_if(m_cards.begin(), m_cards.end(), [&draft](const PathCard &card) { return card.id == draft.cardId; });
@@ -124,9 +144,13 @@ PathActivationResult PathCardsController::open(const QString &id)
     if (!card.has_value()) {
         return {false, QStringLiteral("Open failed"), QStringLiteral("Path card was not found."), QStringLiteral("missing_card")};
     }
-    const ValidationResult validation = m_validator->validateExecutionTarget(card->path);
-    if (!validation.ok) {
-        return {false, QStringLiteral("Open failed"), validation.errorMessages.value(0), validation.errorCodes.value(0)};
+    const PathProbeResult probe = m_validator->probePath(card->path);
+    if (!probe.accessible || (probe.kind != TargetKind::Directory && probe.kind != TargetKind::File)) {
+        const ValidationResult validation = m_validator->validateExecutionTarget(card->path);
+        return {false,
+                QStringLiteral("Unable to open target"),
+                validation.errorMessages.value(0, QStringLiteral("Target is unavailable.")),
+                validation.errorCodes.value(0, QStringLiteral("path_unavailable"))};
     }
     for (PathCard &item : m_cards) {
         if (item.id == id) {
@@ -135,7 +159,7 @@ PathActivationResult PathCardsController::open(const QString &id)
         }
     }
     persist();
-    return m_activation->open(card->path);
+    return m_activation->open(probe.normalizedPath, probe.kind);
 }
 
 PathActivationResult PathCardsController::pasteClipboardItems(const QString &id)

@@ -7,7 +7,9 @@ namespace cardhq {
 class ExplorerService
 {
 public:
-    bool openFolder(const QString &normalizedPath) const;
+    virtual ~ExplorerService() = default;
+
+    virtual bool openFolder(const QString &normalizedPath) const;
 };
 
 }

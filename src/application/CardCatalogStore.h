@@ -54,6 +54,7 @@ public:
     QVector<CardRef> orderedRefs(OrderScope scope) const;
     const CardOrderState &orderState() const;
 
+    QString browseForFile(void *windowHandle);
     QString browseForFolder(void *windowHandle);
     void openCreateDraft(const QString &selectedGroupId, const QString &type);
     bool openEditDraft(const QString &id, const QString &type);

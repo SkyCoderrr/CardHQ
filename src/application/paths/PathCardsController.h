@@ -31,6 +31,10 @@ public:
                                             const QString &path,
                                             const QString &groupId) const;
     PathCard createCard(const EditorDraft &draft);
+    PathCard createCardFromConversion(const EditorDraft &draft,
+                                      const QString &id,
+                                      const QDateTime &createdAt,
+                                      const QDateTime &lastUsedAt);
     bool updateCard(const EditorDraft &draft);
     bool deleteCard(const QString &id, UndoAction *undoOut);
     bool restoreCard(const UndoAction &undo);

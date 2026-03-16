@@ -26,6 +26,12 @@ public:
         PrimaryTextRole,
         SecondaryTextRole,
         IsAccessibleRole,
+        PathTargetKindRole,
+        PathAccessibleRole,
+        BrokenTargetRole,
+        PathStatusTextRole,
+        IconKeyRole,
+        UseShellIconRole,
         SupportsCopyRole,
         SupportsOpenRole,
         SupportsPasteIntoRole,
@@ -41,7 +47,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     void replaceAll(QVector<CardListItem> items);
-    bool updatePathAccessibility(const QString &path, bool isAccessible);
+    bool updatePathProbe(const QString &path, const PathProbeResult &probe);
     void clear();
     const QVector<CardListItem> &items() const;
 

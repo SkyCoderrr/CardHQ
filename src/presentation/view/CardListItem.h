@@ -1,5 +1,6 @@
 #pragma once
 
+#include "domain/paths/PathTargetTypes.h"
 #include "domain/shared/CardType.h"
 
 #include <QDateTime>
@@ -22,6 +23,12 @@ struct CardListItem {
     QString primaryText;
     QString secondaryText;
     bool isAccessible = true;
+    TargetKind pathTargetKind = TargetKind::Directory;
+    bool pathAccessible = true;
+    bool brokenTarget = false;
+    QString pathStatusText;
+    QString iconKey;
+    bool useShellIcon = false;
     bool supportsCopy = false;
     bool supportsOpen = false;
     bool supportsPasteInto = false;

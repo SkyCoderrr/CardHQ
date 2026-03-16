@@ -1,6 +1,7 @@
 #include "infrastructure/system/SystemTrayController.h"
 
 #include <QApplication>
+#include <QAction>
 #include <QIcon>
 #include <QMenu>
 #include <QSystemTrayIcon>
@@ -18,6 +19,7 @@ SystemTrayController::~SystemTrayController()
     if (m_trayIcon) {
         m_trayIcon->hide();
     }
+    delete m_menu;
 }
 
 bool SystemTrayController::isAvailable() const
@@ -78,15 +80,21 @@ void SystemTrayController::ensureTrayIcon()
     m_trayIcon->setToolTip(QStringLiteral("CardHQ"));
 
     m_menu = new QMenu();
-    m_menu->addAction(QStringLiteral("Open"), this, [this] { restoreFromTray(); });
+
+    m_openAction = m_menu->addAction(QStringLiteral("Open"), this, [this] { restoreFromTray(); });
     m_menu->addSeparator();
-    m_menu->addAction(QStringLiteral("Exit"), this, [this] { quitApplication(); });
+    m_exitAction = m_menu->addAction(QStringLiteral("Exit"), this, [this] { quitApplication(); });
     m_trayIcon->setContextMenu(m_menu);
 
     connect(m_trayIcon, &QSystemTrayIcon::activated, this,
             [this](QSystemTrayIcon::ActivationReason reason) {
                 if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
                     restoreFromTray();
+                    return;
+                }
+
+                if (reason == QSystemTrayIcon::Context && m_trayIcon && m_menu) {
+                    m_trayIcon->show();
                 }
             });
 }

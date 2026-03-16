@@ -34,7 +34,7 @@ QVector<CardListItem> CatalogReadModelBuilder::buildVisibleItems(const Navigatio
                                                                  const QVector<SnippetCard> &snippets,
                                                                  const QVector<PathCard> &paths,
                                                                  const QVector<CardRef> &orderedRefs,
-                                                                 const PathAccessibilityLookup &pathAccessibilityLookup) const
+                                                                 const PathProbeLookup &pathProbeLookup) const
 {
     const QHash<QString, QString> groupNames = buildGroupNameMap(groups);
 
@@ -117,11 +117,29 @@ QVector<CardListItem> CatalogReadModelBuilder::buildVisibleItems(const Navigatio
         item.updatedAt = card.updatedAt;
         item.lastUsedAt = card.lastUsedAt;
         item.primaryText = card.path;
-        item.isAccessible = pathAccessibilityLookup ? pathAccessibilityLookup(card.path) : false;
-        item.supportsOpen = item.isAccessible;
-        item.hasWarning = !item.isAccessible;
+        const std::optional<PathProbeResult> probe = pathProbeLookup ? pathProbeLookup(card.path) : std::nullopt;
+        const PathProbeResult resolved = probe.value_or(PathProbeResult{
+            card.path,
+            TargetKind::Directory,
+            true,
+            true,
+            false,
+            {},
+            0
+        });
+        item.isAccessible = resolved.accessible;
+        item.pathTargetKind = resolved.kind;
+        item.pathAccessible = resolved.accessible;
+        item.brokenTarget = resolved.kind == TargetKind::Invalid
+            || resolved.kind == TargetKind::Missing
+            || resolved.kind == TargetKind::Inaccessible;
+        item.pathStatusText = item.brokenTarget ? QStringLiteral("Unable to open target") : QString();
+        item.iconKey = resolved.iconKey;
+        item.useShellIcon = resolved.kind == TargetKind::File && resolved.iconAvailable && !resolved.iconKey.isEmpty();
+        item.supportsOpen = !item.brokenTarget;
+        item.hasWarning = item.brokenTarget;
         item.warningCode = item.hasWarning ? QStringLiteral("path_unavailable") : QString();
-        item.warningText = item.hasWarning ? QStringLiteral("Destination folder is unavailable.") : QString();
+        item.warningText = item.hasWarning ? QStringLiteral("Unable to open target") : QString();
         items.append(item);
     }
 

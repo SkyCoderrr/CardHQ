@@ -19,6 +19,7 @@
 #include "infrastructure/system/ForegroundWindowService.h"
 #include "infrastructure/system/InputSimulationService.h"
 #include "infrastructure/system/PathValidatorService.h"
+#include "infrastructure/system/ShellOpenService.h"
 #include "infrastructure/system/TopmostWindowService.h"
 #include "infrastructure/ui/ThemeService.h"
 #include "presentation/CatalogReadModelBuilder.h"
@@ -29,6 +30,7 @@
 #include "../TestEnvironment.h"
 
 #include <QtTest>
+#include <QTemporaryDir>
 
 using namespace cardhq;
 
@@ -46,12 +48,13 @@ struct ShellControllerHarness {
     ForegroundWindowService foregroundWindowService;
     InputSimulationService inputSimulationService;
     ExplorerService explorerService;
+    ShellOpenService shellOpenService;
     PathValidatorService pathValidatorService;
     FileClipboardService fileClipboardService;
     TopmostWindowService topmostWindowService;
     ThemeService themeService;
     SnippetActivationService snippetActivationService{&clipboardService, &foregroundWindowService, &inputSimulationService};
-    PathActivationService pathActivationService{&explorerService, &fileClipboardService};
+    PathActivationService pathActivationService{&explorerService, &shellOpenService, &fileClipboardService};
     SnippetCardsController snippetController{&snippetRepo, &snippetActivationService};
     PathCardsController pathController{&pathRepo, &pathValidatorService, &pathActivationService, &fileClipboardService};
     CardOrderingController cardOrderingController{&orderRepo};
@@ -112,7 +115,7 @@ private slots:
         QVERIFY(!harness.controller.hasUndoAction());
     }
 
-    void undoableDeleteToast_autoDismissesAndForfeitsUndo()
+    void groupDeleteToast_isNotUndoable()
     {
         ShellControllerHarness harness;
         QVERIFY(harness.controller.createGroup(QStringLiteral("Temp Group")));
@@ -120,12 +123,37 @@ private slots:
         const QString groupId = harness.groupStore.groups().last().id;
         QVERIFY(harness.controller.deleteGroup(groupId));
         QVERIFY(harness.controller.toastState().visible);
-        QVERIFY(harness.controller.toastState().undoAvailable);
-        QVERIFY(harness.controller.hasUndoAction());
+        QVERIFY(!harness.controller.toastState().undoAvailable);
+        QVERIFY(!harness.controller.hasUndoAction());
 
         QTRY_VERIFY_WITH_TIMEOUT(!harness.controller.toastState().visible, 500);
         QVERIFY(!harness.controller.hasUndoAction());
         QVERIFY(!harness.controller.undoLastAction());
+    }
+
+    void editingCard_canConvertPathToSnippet()
+    {
+        ShellControllerHarness harness;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        harness.controller.openCreateCardDialog(QStringLiteral("path"));
+        harness.controller.updateEditorDraftField(QStringLiteral("alias"), QStringLiteral("Target Card"));
+        harness.controller.updateEditorDraftField(QStringLiteral("pathValue"), dir.path());
+        QVERIFY(harness.controller.saveEditorDraft());
+
+        QCOMPARE(harness.pathController.cards().size(), 1);
+        const QString cardId = harness.pathController.cards().first().id;
+
+        harness.controller.openEditCardDialog(cardId, QStringLiteral("path"));
+        harness.controller.updateEditorDraftField(QStringLiteral("cardType"), QStringLiteral("snippet"));
+        harness.controller.updateEditorDraftField(QStringLiteral("snippetContent"), QStringLiteral("Converted body"));
+        QVERIFY(harness.controller.saveEditorDraft());
+
+        QCOMPARE(harness.pathController.cards().size(), 0);
+        QCOMPARE(harness.snippetController.cards().size(), 1);
+        QCOMPARE(harness.snippetController.cards().first().id, cardId);
+        QCOMPARE(harness.snippetController.cards().first().content, QStringLiteral("Converted body"));
     }
 };
 
